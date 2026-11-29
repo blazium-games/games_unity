@@ -4,7 +4,7 @@ Unity package for [Blazium Games](https://blazium.games), a game publishing plat
 
 ## Install
 
-Download `com.blazium.games-<version>.tgz` from [Releases](https://github.com/blazium-games/games_unity/releases) and use Package Manager (**Add package from tarball**). Put `blazium_api64.dll` or `libblazium_api.so` from `redistributable-win64.zip` or `redistributable-linux64.zip` in `Assets/Plugins/x86_64`. Put `game.blaze` beside the built player. Add one `BlaziumTick`. Do not also call `RunCallbacks` every frame, and do not call `BlaziumApi.Init` and `BlaziumGameServer.Init` in the same process. macOS has no player library.
+Download `com.blazium.games-<version>.tgz` from [Releases](https://github.com/blazium-games/games_unity/releases) and use Package Manager (**Add package from tarball**). The package includes `blazium_api64.dll`, `blazium_api64.lib`, and `libblazium_api.so` from the [sdk-v1.0.1](https://github.com/blazium-games/games_sdk/releases/tag/sdk-v1.0.1) redistributables, under `Plugins/x86_64`. Put `game.blaze` beside the built player. Add one `BlaziumTick`. Do not also call `RunCallbacks` every frame, and do not call `BlaziumApi.Init` and `BlaziumGameServer.Init` in the same process. macOS has no player library.
 
 The public `ReportBug` method sends the in-game report. An empty build id and an empty screenshot path omit those parts. The screenshot path check lives in the engine host.
 
