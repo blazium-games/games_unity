@@ -11,6 +11,9 @@ namespace Blazium.Games
         InvalidConfig = 5,
         NotLoggedOn = 6,
         UnknownGame = 7,
+        /// <summary>
+        /// The signed-in user does not own this game. Free games also require an install-time license from the Blazium launcher before running.
+        /// </summary>
         NotOwned = 8,
     }
 }
