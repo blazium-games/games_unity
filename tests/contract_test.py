@@ -83,4 +83,24 @@ if header.is_file():
         print("header: " + ", ".join(found))
         sys.exit(1)
 
+jslib = Path("Plugins/WebGL/Blazium.jslib")
+if not jslib.is_file():
+    print("missing Plugins/WebGL/Blazium.jslib")
+    sys.exit(1)
+js = jslib.read_text(encoding="utf-8")
+for name in ("BlaziumWeb_HasHost", "BlaziumWeb_Call", "BlaziumWeb_Token", "godotCall"):
+    if name not in js:
+        print("jslib missing " + name)
+        sys.exit(1)
+for host in (
+    "api.blazium.online",
+    "sapi.blazium.online",
+    "login.blazium.online",
+    "lobby.blazium.online",
+    "stun.blazium.online",
+):
+    if host in js:
+        print("jslib hardcodes " + host)
+        sys.exit(1)
+
 print("unity contract ok")

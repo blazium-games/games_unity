@@ -44,52 +44,20 @@ namespace Blazium.Games
     }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-    // A WebGL game runs in the web player and has no host. It asks the play origin that served it for
-    // a token with POST /blazium/token, using the play cookie that origin set. The reply is a scoped
-    // token for this game only.
+    // A WebGL game asks window.Blazium and POST /blazium/token on the play origin. The play cookie
+    // is the credential. The reply is a scoped token for this game only.
     public sealed class BlaziumWebTokenSource : IBlaziumTokenSource
     {
-        private readonly System.Collections.Generic.Dictionary<string, BlaziumTokenReply> cache = new System.Collections.Generic.Dictionary<string, BlaziumTokenReply>();
-        private readonly System.Collections.Generic.Dictionary<string, float> until = new System.Collections.Generic.Dictionary<string, float>();
-
         public IEnumerator Get(string audience, BlaziumTokenReply reply)
         {
-            float now = Time.realtimeSinceStartup;
-            BlaziumTokenReply held;
-            float expires;
-            if (cache.TryGetValue(audience, out held) && until.TryGetValue(audience, out expires) && now < expires)
-            {
-                NativeTokenSource.Copy(held, reply);
-                yield break;
-            }
-            Uri page = new Uri(Application.absoluteURL);
-            string origin = page.GetLeftPart(UriPartial.Authority);
-            using (UnityWebRequest web = new UnityWebRequest(origin + "/blazium/token", "POST"))
-            {
-                web.timeout = 15;
-                web.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes("{\"audience\":\"" + audience + "\"}"));
-                web.downloadHandler = new DownloadHandlerBuffer();
-                web.SetRequestHeader("Content-Type", "application/json");
-                yield return web.SendWebRequest();
-                BlaziumTokenReply parsed = BlaziumTokenReply.Parse(web.downloadHandler != null ? web.downloadHandler.text : string.Empty);
-                if (!parsed.Ok && string.IsNullOrEmpty(parsed.Code))
-                {
-                    parsed.Code = "http_" + web.responseCode;
-                }
-                NativeTokenSource.Copy(parsed, reply);
-                if (parsed.Ok)
-                {
-                    int margin = parsed.ExpiresIn > 120 ? 60 : parsed.ExpiresIn / 2;
-                    cache[audience] = parsed;
-                    until[audience] = now + Math.Max(0, parsed.ExpiresIn - margin);
-                }
-            }
+            // BlaziumWeb_Token posts to the play origin (or the Discord proxy). Same rules as RequestToken.
+            NativeTokenSource.Copy(BlaziumTokenReply.Parse(BlaziumWebHost.RequestToken(audience)), reply);
+            yield break;
         }
 
         public void Forget()
         {
-            cache.Clear();
-            until.Clear();
+            BlaziumWebHost.ForgetTokens();
         }
     }
 #endif

@@ -82,11 +82,13 @@ namespace Blazium.Games
         public string UserUid { get; private set; }
         public string DisplayName { get; private set; }
         public string Username { get; private set; }
-        public bool LoggedOn { get { return session.Length > 0; } }
+        public bool LoggedOn { get { return session.Length > 0 || hostSignedIn; } }
 
         private readonly IBlaziumSapiTransport transport;
         private readonly IBlaziumSessionStore store;
         private string session = string.Empty;
+        // A browser guest has no desktop session. The play page says whether someone is signed in.
+        private bool hostSignedIn;
         private long expires;
         private long issued;
         private int generation;
@@ -124,6 +126,11 @@ namespace Blazium.Games
         // ended or refused one is dropped. With no network the player stays signed out and Error says why.
         public IEnumerator Restore()
         {
+            if (BlaziumWebHost.Active)
+            {
+                yield return ReadHostAuth(false);
+                yield break;
+            }
             string saved = store != null ? store.Load() : string.Empty;
             if (string.IsNullOrEmpty(saved))
             {
@@ -136,6 +143,11 @@ namespace Blazium.Games
         // the store. It ends with State Complete, or with Error set and the player not signed in.
         public IEnumerator Restore(string savedSession)
         {
+            if (BlaziumWebHost.Active)
+            {
+                yield return ReadHostAuth(false);
+                yield break;
+            }
             yield return Verify(savedSession ?? string.Empty, true);
         }
 
@@ -166,6 +178,40 @@ namespace Blazium.Games
         // Complete, Failed or Cancelled. Asking while one is running does nothing.
         public IEnumerator SignIn()
         {
+            if (BlaziumWebHost.Active)
+            {
+                if (LoggedOn)
+                {
+                    SetState(BlaziumSignInState.Complete);
+                    yield break;
+                }
+                if (State == BlaziumSignInState.Starting || State == BlaziumSignInState.Waiting || State == BlaziumSignInState.Pending)
+                {
+                    yield break;
+                }
+                generation++;
+                int hostMine = generation;
+                LoginUrl = UserCode = VerificationUrl = Gate = Error = string.Empty;
+                ExpiresIn = 0;
+                SetState(BlaziumSignInState.Starting);
+                string raw = BlaziumWebHost.PromptSignIn();
+                if (hostMine != generation)
+                {
+                    yield break;
+                }
+                if (!BlaziumWebHost.Ok(raw))
+                {
+                    string why = BlaziumJson.Field(raw, "message");
+                    if (why.Length == 0)
+                    {
+                        why = BlaziumJson.Field(raw, "code");
+                    }
+                    Fail(hostMine, why.Length > 0 ? why : "the host did not sign the player in");
+                    yield break;
+                }
+                yield return ReadHostAuth(true);
+                yield break;
+            }
             if (LoggedOn)
             {
                 SetState(BlaziumSignInState.Complete);
@@ -296,6 +342,22 @@ namespace Blazium.Games
         // Ends the session on the service and forgets the saved copy.
         public IEnumerator Logout()
         {
+            if (BlaziumWebHost.Active)
+            {
+                string raw = BlaziumWebHost.Player("auth.logout", "{}");
+                if (!BlaziumWebHost.Ok(raw))
+                {
+                    Error = BlaziumJson.Field(raw, "message");
+                    if (Error.Length == 0)
+                    {
+                        Error = BlaziumJson.Field(raw, "code");
+                    }
+                    Notify();
+                    yield break;
+                }
+                Drop(BlaziumSignInState.Idle);
+                yield break;
+            }
             string old = session;
             generation++; // ends any sign-in in progress
             Drop(BlaziumSignInState.Idle);
@@ -360,6 +422,12 @@ namespace Blazium.Games
         // when it is due, and reuses a token until a minute before it ends. Never returns the session.
         public IEnumerator Get(string audience, BlaziumTokenReply reply)
         {
+            // A browser guest has no desktop session. The play origin answers from its cookie.
+            if (BlaziumWebHost.Active)
+            {
+                NativeTokenSource.Copy(BlaziumTokenReply.Parse(BlaziumWebHost.RequestToken(audience)), reply);
+                yield break;
+            }
             string want = (audience ?? string.Empty).Trim().ToLowerInvariant();
             if (want != "sapi" && want != "lobby" && want != "server")
             {
@@ -424,6 +492,10 @@ namespace Blazium.Games
         public void Forget()
         {
             cache.Clear();
+            if (BlaziumWebHost.Active)
+            {
+                BlaziumWebHost.ForgetTokens();
+            }
         }
 
         // ---- chat ------------------------------------------------------------------------------------
@@ -433,6 +505,26 @@ namespace Blazium.Games
         public IEnumerator GetChatAccess(BlaziumChatAccess reply)
         {
             reply.Ok = false;
+            if (BlaziumWebHost.Active)
+            {
+                reply.Username = reply.Token = reply.Host = reply.Code = reply.Error = string.Empty;
+                reply.Port = 0;
+                string raw = BlaziumWebHost.Player("chat.token", "{}");
+                reply.Ok = BlaziumWebHost.Ok(raw);
+                reply.Token = BlaziumJson.Field(raw, "token");
+                reply.Username = BlaziumJson.Field(raw, "username");
+                reply.Host = BlaziumJson.Field(raw, "host");
+                reply.WebSocket = BlaziumJson.Field(raw, "websocket");
+                string port = BlaziumJson.Field(raw, "port");
+                int parsed;
+                reply.Port = int.TryParse(port, out parsed) ? parsed : 0;
+                if (!reply.Ok)
+                {
+                    reply.Code = BlaziumJson.Field(raw, "code");
+                    reply.Error = BlaziumJson.Field(raw, "message");
+                }
+                yield break;
+            }
             reply.Username = reply.Token = reply.Host = reply.Code = reply.Error = string.Empty;
             reply.Port = 0;
             if (session.Length == 0)
@@ -611,6 +703,7 @@ namespace Blazium.Games
         private void Drop(BlaziumSignInState next)
         {
             session = string.Empty;
+            hostSignedIn = false;
             expires = 0;
             issued = 0;
             UserUid = DisplayName = Username = string.Empty;
@@ -629,6 +722,55 @@ namespace Blazium.Games
             State = BlaziumSignInState.Idle;
             LoginUrl = UserCode = VerificationUrl = Gate = Error = string.Empty;
             UserUid = DisplayName = Username = string.Empty;
+            hostSignedIn = false;
+        }
+
+        // The play page already holds the session. signed_in comes from auth.getState.
+        private IEnumerator ReadHostAuth(bool signing)
+        {
+            string raw = BlaziumWebHost.AuthState();
+            hostSignedIn = BlaziumJson.Field(raw, "signed_in") == "true";
+            string uid = BlaziumJson.Field(raw, "user_id");
+            if (uid.Length > 0)
+            {
+                UserUid = uid;
+            }
+            string name = BlaziumJson.Field(raw, "display_name");
+            if (name.Length > 0)
+            {
+                DisplayName = name;
+            }
+            string user = BlaziumJson.Field(raw, "username");
+            if (user.Length > 0)
+            {
+                Username = user;
+            }
+            if (hostSignedIn)
+            {
+                Error = string.Empty;
+                SetState(BlaziumSignInState.Complete);
+            }
+            else if (!BlaziumWebHost.Ok(raw))
+            {
+                Error = BlaziumJson.Field(raw, "message");
+                if (Error.Length == 0)
+                {
+                    Error = BlaziumJson.Field(raw, "code");
+                }
+                if (signing)
+                {
+                    SetState(BlaziumSignInState.Failed);
+                }
+                else
+                {
+                    Notify();
+                }
+            }
+            else if (signing)
+            {
+                SetState(BlaziumSignInState.Waiting);
+            }
+            yield break;
         }
 
         private void SetState(BlaziumSignInState next)
@@ -822,6 +964,12 @@ namespace Blazium.Games
         {
             proof.Ok = false;
             proof.UserUid = proof.GameUid = proof.Code = proof.Error = string.Empty;
+            if (BlaziumWebHost.Active)
+            {
+                proof.Code = "NOT_SUPPORTED";
+                proof.Error = "VerifyPlayer is not available in the browser";
+                yield break;
+            }
             if (string.IsNullOrEmpty(serverKey) || string.IsNullOrEmpty(playerToken))
             {
                 proof.Code = "bad_request";

@@ -13,5 +13,6 @@
     <Compile Include="Program.cs" />
     <Compile Include="PlayerSessionTests.cs" />
     <Compile Include="UnverifiedSessionTests.cs" />
+    <Compile Include="WebHostTests.cs" />
   </ItemGroup>
 </Project>

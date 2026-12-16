@@ -185,6 +185,17 @@ namespace Blazium.Games
                 Fail(result, 0, "bad_request", error);
                 yield break;
             }
+            if (BlaziumWebHost.Active)
+            {
+                // The page host runs sapi.call. It asks for the token; this call does not.
+                string idempotency;
+                request.Headers.TryGetValue("Idempotency-Key", out idempotency);
+                string channelHeader;
+                request.Headers.TryGetValue("X-Blazium-Channel", out channelHeader);
+                string payload = request.Method == "GET" ? (body ?? string.Empty) : request.Body;
+                BlaziumWebHost.ApplySapi(BlaziumWebHost.SapiCall(logic, request.Method, payload, anonymous, idempotency, channelHeader), result);
+                yield break;
+            }
             bool refreshedAfter401 = false;
             int attempt = 0;
             while (true)
