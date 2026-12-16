@@ -1,3 +1,4 @@
+#if !UNITY_WEBGL || UNITY_EDITOR
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -186,6 +187,23 @@ namespace Blazium.Games
         private static bool Live(BlaziumSession.Kind kind)
         {
             return BlaziumSession.Current == kind;
+        }
+
+        internal static bool LibraryPresent()
+        {
+            try
+            {
+                BlaziumAPI_IBlaziumUser_BLoggedOn();
+                return true;
+            }
+            catch (DllNotFoundException)
+            {
+                return false;
+            }
+            catch (Exception)
+            {
+                return true;
+            }
         }
 
         internal static bool UserLoggedOn()
@@ -556,3 +574,4 @@ namespace Blazium.Games
         }
     }
 }
+#endif
