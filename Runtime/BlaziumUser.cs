@@ -213,6 +213,11 @@ namespace Blazium.Games
             {
                 return BlaziumWebHost.RecordEvent(name, fieldsJson);
             }
+            string tested = BlaziumTestMode.Record(name, fieldsJson);
+            if (tested != null)
+            {
+                return tested;
+            }
             if (!BlaziumWebHost.NoFields(fieldsJson))
             {
                 return BlaziumNative.TrackEvent(name, fieldsJson);
@@ -232,7 +237,7 @@ namespace Blazium.Games
             {
                 return BlaziumWebHost.RecordLaunch(buildId);
             }
-            return BlaziumNative.RecordStandardEvents(buildId, deviceUid);
+            return BlaziumTestMode.Record("session_start", string.Empty, buildId) ?? BlaziumNative.RecordStandardEvents(buildId, deviceUid);
 #endif
         }
 

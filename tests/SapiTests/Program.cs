@@ -210,6 +210,7 @@ namespace Blazium.Games.Tests
             PlayerSessionTests.Run();
             UnverifiedSessionTests.Run();
             WebHostTests.Run();
+            TestModeTests.Run();
 
             if (failures > 0)
             {

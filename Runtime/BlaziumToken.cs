@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 
 namespace Blazium.Games
@@ -100,6 +101,29 @@ namespace Blazium.Games
                 }
                 return json.Substring(i, end - i).Trim();
             }
+        }
+
+        // Every different string that has this key, in order.
+        internal static List<string> Strings(string json, string key)
+        {
+            List<string> found = new List<string>();
+            string pattern = "\"" + key + "\"";
+            int at = 0;
+            while (!string.IsNullOrEmpty(json) && (at = json.IndexOf(pattern, at, StringComparison.Ordinal)) >= 0)
+            {
+                int i = at + pattern.Length;
+                while (i < json.Length && (char.IsWhiteSpace(json[i]) || json[i] == ':'))
+                {
+                    i++;
+                }
+                string value = i < json.Length && json[i] == '"' ? ReadString(json, i + 1) : string.Empty;
+                if (value.Length > 0 && !found.Contains(value))
+                {
+                    found.Add(value);
+                }
+                at += pattern.Length;
+            }
+            return found;
         }
 
         private static string ReadString(string json, int start)
