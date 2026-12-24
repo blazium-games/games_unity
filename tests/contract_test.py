@@ -1,8 +1,9 @@
 from pathlib import Path
+import hashlib
 import re
 import sys
 
-# Keep this list aligned with games_sdk/public/blazium/blazium_api_flat.h (SDK 2.2.0).
+# Keep this list aligned with games_sdk/public/blazium/blazium_api_flat.h (sdk-v2.3.7).
 SYMBOLS = [
     "BlaziumAPI_InitFlat",
     "BlaziumAPI_Shutdown",
@@ -61,6 +62,21 @@ SYMBOLS = [
     "BlaziumGameServer_RecordEvent",
     "BlaziumAPI_ServerProgressRead",
 ]
+
+# The player library from the sdk-v2.3.7 release of games_sdk. Copy new files from a release after
+# checking its SHA256SUMS.txt, and update these hashes and the version in README.md.
+LIBRARY = {
+    "Plugins/x86_64/blazium_api64.dll": "b3b8c71e1605b6cdadb45a816862bcddebc3099a7e52e3bd1d223cd16752ada2",
+    "Plugins/x86_64/blazium_api64.lib": "12084e131801230e669f153c04be23bbbf7a0ec0b6b53b625d535f0cf8d0a55b",
+    "Plugins/x86_64/libblazium_api.so": "44256cb909b8805ea6d271efa9ac1b2437d8ac5abdecc0cce820995cee5ba260",
+}
+for file, want in LIBRARY.items():
+    data = Path(file).read_bytes()
+    if hashlib.sha256(data).hexdigest() != want:
+        sys.exit(f"{file} is not the recorded library")
+    lacks = [name for name in SYMBOLS if name.encode() + b"\0" not in data]
+    if lacks:
+        sys.exit(f"{file} lacks " + ", ".join(lacks))
 
 root = Path("Runtime")
 files = list(root.glob("*.cs"))
