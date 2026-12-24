@@ -7,6 +7,10 @@ namespace Blazium.Games.Samples
     {
         private void Start()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // Register level_complete for the game first. The page answers after this call returns.
+            BlaziumUser.RecordEvent("level_complete", "{\"score\":1200}");
+#endif
             string error;
             BlaziumInitResult result = BlaziumApi.Init(out error);
             if (result != BlaziumInitResult.OK)

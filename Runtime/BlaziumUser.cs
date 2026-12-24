@@ -200,25 +200,38 @@ namespace Blazium.Games
 
         public static string RecordEvent(string name)
         {
+            return RecordEvent(name, string.Empty);
+        }
+
+        // fieldsJson is a JSON object, such as {"score":1200}. The service takes at most 4 KiB.
+        // The desktop library cannot send fields yet, so there a call with fields is refused.
+        public static string RecordEvent(string name, string fieldsJson)
+        {
 #if UNITY_WEBGL && !UNITY_EDITOR
-            return BlaziumWebHost.Player("player.event", "{\"name\":\"" + BlaziumWebHost.Q(name) + "\"}");
+            return BlaziumWebHost.RecordEvent(name, fieldsJson);
 #else
             if (BlaziumWebHost.Active)
             {
-                return BlaziumWebHost.Player("player.event", "{\"name\":\"" + BlaziumWebHost.Q(name) + "\"}");
+                return BlaziumWebHost.RecordEvent(name, fieldsJson);
+            }
+            if (!BlaziumWebHost.NoFields(fieldsJson))
+            {
+                return BlaziumWebHost.FieldsUnsupported();
             }
             return BlaziumNative.RecordEvent(name);
 #endif
         }
 
-        public static string RecordStandardEvents(string buildId, string deviceUid = "unity")
+        // Records session_start for this build. In the browser it is anonymous, deviceUid is not sent,
+        // and calling again in the same run repeats the same event, which the service stores once.
+        public static string RecordStandardEvents(string buildId, string deviceUid = "")
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
-            return BlaziumWebHost.Player("player.events", "{\"build_id\":\"" + BlaziumWebHost.Q(buildId) + "\",\"device_uid\":\"" + BlaziumWebHost.Q(deviceUid) + "\"}");
+            return BlaziumWebHost.RecordLaunch(buildId);
 #else
             if (BlaziumWebHost.Active)
             {
-                return BlaziumWebHost.Player("player.events", "{\"build_id\":\"" + BlaziumWebHost.Q(buildId) + "\",\"device_uid\":\"" + BlaziumWebHost.Q(deviceUid) + "\"}");
+                return BlaziumWebHost.RecordLaunch(buildId);
             }
             return BlaziumNative.RecordStandardEvents(buildId, deviceUid);
 #endif

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 #if UNITY_WEBGL && !UNITY_EDITOR
 using System.Runtime.InteropServices;
@@ -32,6 +33,9 @@ namespace Blazium.Games
 
         private const int MaxPending = 32;
 
+        // Request id, event id, session id and time of this run's session_start.
+        private static string[] launch;
+
         private sealed class CachedToken
         {
             public string Json;
@@ -61,6 +65,7 @@ namespace Blazium.Games
             current = host;
             ForgetTokens();
             pending.Clear();
+            launch = null;
         }
 
         internal static void Reset()
@@ -69,6 +74,7 @@ namespace Blazium.Games
             DiscordApplicationId = string.Empty;
             ForgetTokens();
             pending.Clear();
+            launch = null;
             HostEvent = null;
             BlaziumSession.Current = BlaziumSession.Kind.None;
         }
@@ -312,6 +318,98 @@ namespace Blazium.Games
         internal static string Player(string method, string paramsJson)
         {
             return HostOnly(method, string.IsNullOrEmpty(paramsJson) ? "{}" : paramsJson);
+        }
+
+        internal static string RecordEvent(string name, string fieldsJson)
+        {
+            string json = "{\"event\":\"" + Esc(name) + "\"";
+            if (!NoFields(fieldsJson))
+            {
+                string fields = fieldsJson.Trim();
+                if (!IsObject(fields))
+                {
+                    return Fail("BAD_REQUEST", "fields must be a JSON object");
+                }
+                json += ",\"fields\":" + fields;
+            }
+            return Player("player.event", json + "}");
+        }
+
+        // The page accepts launch events only as an anonymous partial batch for the build it is running.
+        // The ids are kept for the run, so a repeated call cannot count one launch twice.
+        internal static string RecordLaunch(string buildId)
+        {
+            string build = (buildId ?? string.Empty).Trim();
+            if (build.Length == 0)
+            {
+                return Fail("BAD_REQUEST", "build_id is required");
+            }
+            if (launch == null)
+            {
+                launch = new string[] { NewId(), NewId(), NewId(), Now().ToString(CultureInfo.InvariantCulture) };
+            }
+            string id = Esc(build);
+            return Player("player.events", "{\"launch_batch\":true,\"partial\":true,\"request_id\":\"" + launch[0] + "\",\"build_id\":\"" + id
+                + "\",\"events\":[{\"event\":\"session_start\",\"build_id\":\"" + id + "\",\"event_id\":\"" + launch[1]
+                + "\",\"session_id\":\"" + launch[2] + "\",\"client_time\":" + launch[3] + "}]}");
+        }
+
+        internal static bool NoFields(string fieldsJson)
+        {
+            return string.IsNullOrEmpty(fieldsJson) || fieldsJson.Trim().Length == 0;
+        }
+
+        internal static string FieldsUnsupported()
+        {
+            return Fail("NOT_SUPPORTED", "event fields are not available in the desktop library");
+        }
+
+        private static string NewId()
+        {
+            return Guid.NewGuid().ToString("N");
+        }
+
+        // One object and nothing after it. The page parses the JSON itself.
+        private static bool IsObject(string json)
+        {
+            if (json.Length == 0 || json[0] != '{')
+            {
+                return false;
+            }
+            int depth = 0;
+            bool quoted = false;
+            for (int i = 0; i < json.Length; i++)
+            {
+                char c = json[i];
+                if (quoted)
+                {
+                    if (c == '\\')
+                    {
+                        i++;
+                    }
+                    else if (c == '"')
+                    {
+                        quoted = false;
+                    }
+                }
+                else if (c == '"')
+                {
+                    quoted = true;
+                }
+                else if (c == '{' || c == '[')
+                {
+                    depth++;
+                }
+                else if (c == '}' || c == ']')
+                {
+                    depth--;
+                    if (depth == 0)
+                    {
+                        return c == '}' && i == json.Length - 1;
+                    }
+                }
+            }
+            return false;
         }
 
         internal static string Q(string value)

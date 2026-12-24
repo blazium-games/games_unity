@@ -23,6 +23,18 @@ if (!result.Success) Debug.Log(result.ErrorKey + ": " + result.Message);
 
 Pass `anonymous: true` for logic marked `auth = anonymous`. A WebGL build asks the play origin's `POST /blazium/token` instead of a host. The audience `lobby` is also available from `RequestToken`. Tokens expire in minutes and are refused for everything else, so never store one. This needs `blazium_api64.dll` / `libblazium_api.so` from SDK 2.1.0 or newer; an older library returns `sdk_too_old`.
 
+## Events
+
+```csharp
+BlaziumUser.RecordEvent("level_complete", "{\"score\":1200}");
+```
+
+Register the event name for the game first. The second argument is optional: a JSON object of at most 4 KiB. The desktop library cannot send fields yet, so there a call with fields returns `NOT_SUPPORTED` and nothing is sent.
+
+`RecordStandardEvents(buildId)` records `session_start`. In a WebGL build it is sent without a player or device id, `buildId` must be the build the page is running, and a repeated call in one run counts once. On desktop, pass your own random id for the install as `deviceUid`. Without one, all players share one id.
+
+In a WebGL build the page answers after the call has returned, so these two calls return `TIMEOUT` even when the event is accepted. Do not send an event again because of that.
+
 ## Player sign-in without the launcher (2.2.0)
 
 `BlaziumPlayerSession` signs a player in from any Unity platform with C# only: no `blazium_api64.dll`, no launcher, no `game.blaze`. It shows a link, a QR code, or a short code, waits for the player to finish on blazium.games, renews the session, and returns scoped tokens for `sapi`, `lobby` and `server`, plus chat access for the Blazium IRC server. A returning player is restored from the store.
