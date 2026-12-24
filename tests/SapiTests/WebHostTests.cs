@@ -60,6 +60,40 @@ namespace Blazium.Games.Tests
         }
     }
 
+    // Answers after the call returned, as the page does.
+    internal sealed class LateWebHost : IBlaziumWebHost, IBlaziumLateHost
+    {
+        public readonly List<string> Methods = new List<string>();
+        public readonly List<int> Ids = new List<int>();
+        public string Known = string.Empty;
+        public string Now = string.Empty;
+
+        public bool HasHost() { return true; }
+        public string Call(string method, string paramsJson) { throw new InvalidOperationException("a late host has no direct answer"); }
+        public string PostToken(string url, string audience) { return string.Empty; }
+        public string PageOrigin() { return "https://game.play.blazium.online"; }
+        public bool IsDiscordEmbed() { return false; }
+        public string DiscordApplicationId() { return string.Empty; }
+        public string KnownAuth() { return Known; }
+
+        public void Begin(int id, string method, string paramsJson)
+        {
+            Methods.Add(method);
+            Ids.Add(id);
+            if (Now.Length > 0)
+            {
+                BlaziumWebHost.Complete(id, Now);
+            }
+        }
+
+        public void Answer(string method, string json)
+        {
+            int at = Methods.LastIndexOf(method);
+            Program.Check(at >= 0, method + " was asked");
+            BlaziumWebHost.Complete(Ids[at], json);
+        }
+    }
+
     internal static class WebHostTests
     {
         public static void Run()
@@ -74,6 +108,7 @@ namespace Blazium.Games.Tests
                 Refused(host);
                 Events(host);
                 GameEvents(host);
+                LateAnswers();
             }
             finally
             {
@@ -328,6 +363,76 @@ namespace Blazium.Games.Tests
             BlaziumWebHost.Install(host);
             host.Calls.Clear();
             host.CallParams.Clear();
+        }
+
+        private static void LateAnswers()
+        {
+            const string signedIn = "{\"ok\":true,\"data\":{\"signed_in\":true,\"user_id\":\"u-1\",\"display_name\":\"Ada\",\"game_uid\":\"game-1\"}}";
+            const string signedOut = "{\"ok\":true,\"data\":{\"signed_in\":false,\"guest\":true}}";
+            LateWebHost page = new LateWebHost();
+            BlaziumWebHost.Install(page);
+            List<string> got = new List<string>();
+            BlaziumWebHost.HostReply += delegate (string method, string json) { got.Add(method + json); };
+
+            string error;
+            Program.Check(BlaziumApi.Init(out error) == BlaziumInitResult.OK && error.Length == 0, "init while the page has not answered");
+            Program.Check(!BlaziumUser.IsLoggedOn() && BlaziumApi.LoginState().Contains("TIMEOUT"), "nobody is known before the first answer");
+            Program.Check(page.Methods.FindAll(delegate (string m) { return m == "auth.getState"; }).Count == 1, "one state question at a time");
+            page.Answer("lifecycle.ready", "{\"ok\":true,\"data\":{}}");
+            page.Answer("auth.getState", signedIn);
+            Program.Check(BlaziumUser.IsLoggedOn() && BlaziumUser.UserUid() == "u-1" && BlaziumUser.DisplayName() == "Ada", "the late state is used");
+            page.Answer("auth.getState", signedOut);
+            Program.Check(!BlaziumUser.IsLoggedOn(), "a newer state replaces it");
+
+            Program.Check(BlaziumUser.RecordEvent("level_1").Contains("TIMEOUT"), "event returns before the answer");
+            page.Answer("player.event", "{\"ok\":true,\"data\":{\"recorded\":true}}");
+            page.Answer("player.event", "{\"ok\":false}");
+            Program.Check(got.Count == 0, "replies wait for RunCallbacks");
+            BlaziumApi.RunCallbacks();
+            Program.Check(got.Count == 2 && got[0].StartsWith("lifecycle.ready") && got[1] == "player.event{\"ok\":true,\"data\":{\"recorded\":true}}", "each reply is raised once");
+
+            page.Known = signedIn;
+            BlaziumWebHost.PushEvent("auth.changed", "{\"signed_in\":true}");
+            Program.Check(BlaziumUser.IsLoggedOn(), "a changed sign-in drops the old state");
+            page.Answer("auth.getState", signedIn);
+            Program.Check(BlaziumApi.Logout().Contains("TIMEOUT"), "logout returns before the answer");
+            page.Known = signedOut;
+            page.Answer("auth.logout", "{\"ok\":true,\"data\":{}}");
+            Program.Check(!BlaziumUser.IsLoggedOn(), "logout drops the old state");
+            int before = page.Ids[page.Methods.IndexOf("auth.getState", page.Methods.LastIndexOf("auth.logout") - 1)];
+            BlaziumWebHost.PushEvent("auth.changed", "{}");
+            BlaziumWebHost.Complete(before, signedIn);
+            Program.Check(!BlaziumUser.IsLoggedOn(), "an answer from before the change is ignored");
+
+            got.Clear();
+            BlaziumWebHost.RunCallbacks();
+            got.Clear();
+            BlaziumPlayerSession session = new BlaziumPlayerSession(new FakeTransport(), PlayerSessionTests.Game);
+            System.Collections.IEnumerator restore = session.Restore();
+            Program.Check(restore.MoveNext(), "restore starts");
+            System.Collections.IEnumerator read = (System.Collections.IEnumerator)restore.Current;
+            Program.Check(read.MoveNext(), "restore asks");
+            System.Collections.IEnumerator ask = (System.Collections.IEnumerator)read.Current;
+            Program.Check(ask.MoveNext() && ask.MoveNext() && !session.LoggedOn, "restore waits for the page");
+            page.Answer("auth.getState", signedIn);
+            Program.Check(!ask.MoveNext() && !read.MoveNext() && session.LoggedOn && session.UserUid == "u-1", "restore uses the late answer");
+
+            BlaziumSapi sapi = new BlaziumSapi(new FakeTransport(), new FakeTokens());
+            sapi.GameUid = PlayerSessionTests.Game;
+            BlaziumSapiResult result = new BlaziumSapiResult();
+            System.Collections.IEnumerator call = sapi.Call("score_submit", "POST", "{}", result);
+            Program.Check(call.MoveNext(), "sapi starts");
+            ask = (System.Collections.IEnumerator)call.Current;
+            Program.Check(ask.MoveNext(), "sapi waits for the page");
+            page.Answer("sapi.call", "{\"ok\":true,\"data\":{\"score\":10}}");
+            Program.Check(!ask.MoveNext() && !call.MoveNext() && result.Success, "sapi uses the late answer");
+            BlaziumWebHost.RunCallbacks();
+            Program.Check(got.Count == 0, "a coroutine's answer is not raised as a reply");
+
+            page.Now = "{\"ok\":true,\"data\":{\"recorded\":true}}";
+            Program.Check(BlaziumUser.RecordEvent("level_1").Contains("recorded"), "an answer during the call is returned");
+            BlaziumWebHost.RunCallbacks();
+            Program.Check(got.Count == 0, "a returned answer is not raised again");
         }
 
         private static void Events(FakeWebHost host)

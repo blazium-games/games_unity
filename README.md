@@ -33,7 +33,20 @@ Register the event name for the game first. The second argument is optional: a J
 
 `RecordStandardEvents(buildId)` records `session_start`. In a WebGL build it is sent without a player or device id, `buildId` must be the build the page is running, and a repeated call in one run counts once. On desktop, pass your own random id for the install as `deviceUid`. Without one, all players share one id.
 
-In a WebGL build the page answers after the call has returned, so these two calls return `TIMEOUT` even when the event is accepted. Do not send an event again because of that.
+In a WebGL build these two calls return `TIMEOUT`, because the page answers later. See below. Do not send an event again because of that.
+
+## Answers in a WebGL build
+
+The page answers a call after it has returned. Such a call returns the code `TIMEOUT`, and the answer comes to `BlaziumWebHost.HostReply`, raised from `BlaziumApi.RunCallbacks` (`BlaziumTick` calls that each frame):
+
+```csharp
+BlaziumWebHost.HostReply += (method, json) => Debug.Log(method + " " + json);   // player.event {"ok":true,...}
+```
+
+- `Init` returns `OK` when the page is there.
+- `IsLoggedOn`, `UserUid`, `LoginState` and the other user calls give the last state the page sent. Right after `Init` the page may not know yet: `IsLoggedOn` is false and `LoginState` returns `TIMEOUT`. Ask again on a later frame.
+- Coroutines such as `BlaziumSapi.Call`, `session.Restore` and `session.Logout` wait for the answer, for at most 60 seconds. Those answers do not go to `HostReply`.
+- `RequestToken` still returns its answer directly.
 
 ## Player sign-in without the launcher (2.2.0)
 

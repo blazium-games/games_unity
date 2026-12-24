@@ -43,6 +43,64 @@ var LibraryBlaziumWeb = {
         return out;
     },
 
+    // godotCall answers on a later turn. The callback gets the call's id and the JSON.
+    BlaziumWeb_Begin: function (id, methodPtr, paramsPtr, callback) {
+        var host = (typeof window !== "undefined") ? window.Blazium : null;
+        var method = UTF8ToString(methodPtr);
+        var params = UTF8ToString(paramsPtr);
+        var answered = false;
+        var answer = function (json) {
+            if (answered) {
+                return;
+            }
+            answered = true;
+            var text = "";
+            try {
+                text = typeof json === "string" ? json : JSON.stringify(json);
+            } catch (err) {
+                text = "";
+            }
+            var jsonPtr = stringToNewUTF8(text || "");
+            {{{ makeDynCall("vii", "callback") }}}(id, jsonPtr);
+            _free(jsonPtr);
+        };
+        if (!host || typeof host.godotCall !== "function") {
+            answer("{\"ok\":false,\"error\":{\"code\":\"NO_HOST\",\"message\":\"window.Blazium is not available\",\"retryable\":false}}");
+            return;
+        }
+        try {
+            host.godotCall(method, params, answer);
+        } catch (err) {
+            answer("{\"ok\":false,\"error\":{\"code\":\"SERVER_ERROR\",\"message\":\"the host call failed\",\"retryable\":false}}");
+        }
+    },
+
+    // The auth.getState answer from the init data the page already has. Empty before it arrives.
+    BlaziumWeb_KnownAuth: function () {
+        var text = "";
+        try {
+            var init = JSON.parse(window.Blazium.getInitDataJson());
+            var player = init.player;
+            if (player && typeof player.signed_in === "boolean") {
+                var data = { signed_in: player.signed_in, guest: !player.signed_in };
+                if (player.signed_in) {
+                    if (player.uid) { data.user_id = String(player.uid); }
+                    if (player.display_name) { data.display_name = String(player.display_name); }
+                    if (player.avatar_url) { data.avatar_url = String(player.avatar_url); }
+                    if (player.username) { data.username = String(player.username); }
+                }
+                if (init.game && init.game.uid) { data.game_uid = String(init.game.uid); }
+                text = JSON.stringify({ ok: true, data: data });
+            }
+        } catch (err) {
+            text = "";
+        }
+        var size = lengthBytesUTF8(text) + 1;
+        var out = _malloc(size);
+        stringToUTF8(text, out, size);
+        return out;
+    },
+
     BlaziumWeb_Token: function (urlPtr, audiencePtr) {
         var url = UTF8ToString(urlPtr);
         var audience = UTF8ToString(audiencePtr);

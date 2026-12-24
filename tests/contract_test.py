@@ -88,7 +88,7 @@ if not jslib.is_file():
     print("missing Plugins/WebGL/Blazium.jslib")
     sys.exit(1)
 js = jslib.read_text(encoding="utf-8")
-for name in ("BlaziumWeb_HasHost", "BlaziumWeb_Call", "BlaziumWeb_Token", "godotCall"):
+for name in ("BlaziumWeb_HasHost", "BlaziumWeb_Call", "BlaziumWeb_Begin", "BlaziumWeb_KnownAuth", "BlaziumWeb_Token", "godotCall"):
     if name not in js:
         print("jslib missing " + name)
         sys.exit(1)
