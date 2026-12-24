@@ -61,7 +61,52 @@ SYMBOLS = [
     "BlaziumGameServer_SetStat",
     "BlaziumGameServer_RecordEvent",
     "BlaziumAPI_ServerProgressRead",
+    "BlaziumAPI_TrackEvent",
+    "BlaziumAPI_LevelStart",
+    "BlaziumAPI_LevelComplete",
+    "BlaziumAPI_LevelFail",
+    "BlaziumAPI_CurrencyEarned",
+    "BlaziumAPI_CurrencySpent",
+    "BlaziumAPI_ItemAcquired",
+    "BlaziumAPI_ItemUsed",
+    "BlaziumAPI_Purchase",
+    "BlaziumAPI_AdEvent",
+    "BlaziumAPI_ErrorEvent",
+    "BlaziumAPI_Screen",
+    "BlaziumAPI_SetGlobalFields",
+    "BlaziumAPI_SetPlayerGroup",
+    "BlaziumAPI_StartSession",
+    "BlaziumAPI_EndSession",
+    "BlaziumAPI_SetConsent",
+    "BlaziumAPI_FlushEvents",
+    "BlaziumAPI_ResetInstallId",
+    "BlaziumAPI_DeleteMyData",
 ]
+
+# Analytics exports introduced after sdk-v2.3.10; Runtime/BlaziumNative.cs catches
+# EntryPointNotFoundException until the signed SDK release refreshes Plugins/x86_64.
+OPTIONAL_LIBRARY_SYMBOLS = {
+    "BlaziumAPI_TrackEvent",
+    "BlaziumAPI_LevelStart",
+    "BlaziumAPI_LevelComplete",
+    "BlaziumAPI_LevelFail",
+    "BlaziumAPI_CurrencyEarned",
+    "BlaziumAPI_CurrencySpent",
+    "BlaziumAPI_ItemAcquired",
+    "BlaziumAPI_ItemUsed",
+    "BlaziumAPI_Purchase",
+    "BlaziumAPI_AdEvent",
+    "BlaziumAPI_ErrorEvent",
+    "BlaziumAPI_Screen",
+    "BlaziumAPI_SetGlobalFields",
+    "BlaziumAPI_SetPlayerGroup",
+    "BlaziumAPI_StartSession",
+    "BlaziumAPI_EndSession",
+    "BlaziumAPI_SetConsent",
+    "BlaziumAPI_FlushEvents",
+    "BlaziumAPI_ResetInstallId",
+    "BlaziumAPI_DeleteMyData",
+}
 
 # The player library from the sdk-v2.3.10 release of games_sdk. Copy new files from a release after
 # checking its SHA256SUMS.txt, and update these hashes and the version in README.md.
@@ -74,7 +119,7 @@ for file, want in LIBRARY.items():
     data = Path(file).read_bytes()
     if hashlib.sha256(data).hexdigest() != want:
         sys.exit(f"{file} is not the recorded library")
-    lacks = [name for name in SYMBOLS if name.encode() + b"\0" not in data]
+    lacks = [name for name in SYMBOLS if name not in OPTIONAL_LIBRARY_SYMBOLS and name.encode() + b"\0" not in data]
     if lacks:
         sys.exit(f"{file} lacks " + ", ".join(lacks))
 

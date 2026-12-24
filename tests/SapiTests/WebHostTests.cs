@@ -358,10 +358,35 @@ namespace Blazium.Games.Tests
             Program.Check(host.CallParams[host.CallParams.Count - 1] != first, "a new run has new ids");
 
             BlaziumWebHost.Reset();
-            Program.Check(BlaziumUser.RecordEvent("level_complete", "{\"score\":1}").Contains("NOT_SUPPORTED"), "desktop refuses fields instead of dropping them");
+            Program.Check(BlaziumUser.RecordEvent("level_complete", "{\"score\":1}").Contains("NOT_SUPPORTED"), "uninitialized desktop refuses fields instead of dropping them");
             object device = typeof(BlaziumUser).GetMethod("RecordStandardEvents").GetParameters()[1].DefaultValue;
             Program.Check((string)device == string.Empty, "no default device id");
             BlaziumWebHost.Install(host);
+            host.Calls.Clear();
+            host.CallParams.Clear();
+
+            // Typed BlaziumAnalytics helpers forward structured fields cleanly.
+            BlaziumAnalytics.LevelComplete("w1-3", "{\"score\":120,\"seconds\":48}");
+            sent = Sent(host, "player.event");
+            Program.Check(sent.GetProperty("event").GetString() == "level_complete", "typed level_complete event");
+            Program.Check(sent.GetProperty("fields").GetProperty("level").GetString() == "w1-3", "typed level field");
+            Program.Check(sent.GetProperty("fields").GetProperty("score").GetInt32() == 120, "typed extra score field");
+
+            BlaziumAnalytics.Purchase("USD", 499, "starter_pack", "{\"store\":\"blazium\"}");
+            sent = Sent(host, "player.event");
+            Program.Check(sent.GetProperty("event").GetString() == "purchase", "typed purchase event");
+            Program.Check(sent.GetProperty("fields").GetProperty("amount_cents").GetInt64() == 499, "purchase amount_cents");
+
+            BlaziumAnalytics.Screen("inventory");
+            sent = Sent(host, "player.event");
+            Program.Check(sent.GetProperty("event").GetString() == "ui_action", "screen maps to ui_action");
+            Program.Check(sent.GetProperty("fields").GetProperty("screen").GetString() == "inventory", "screen field");
+
+            BlaziumAnalytics.SetConsent(true, true, true, false);
+            sent = Sent(host, "analytics.setConsent");
+            Program.Check(sent.GetProperty("usage").GetBoolean() == false && sent.GetProperty("crashes").GetBoolean(), "consent choices");
+            BlaziumAnalytics.FlushEvents();
+            Saw(host, "analytics.flush", "flush events");
             host.Calls.Clear();
             host.CallParams.Clear();
         }
