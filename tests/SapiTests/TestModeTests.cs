@@ -50,6 +50,13 @@ namespace Blazium.Games.Tests
                 count = service.Sent.Count;
                 Program.Check(BlaziumUser.RecordEvent("level_1", "[1]").Contains("BAD_REQUEST") && service.Sent.Count == count, "fields must be an object");
 
+                BlaziumAnalytics.Purchase("USD", 499, "sword", "{\"store\":\"steam\"}");
+                sent = service.Sent[service.Sent.Count - 1];
+                Program.Check(service.Sent.Count == count + 1 && sent.Body == "{\"editor_test\":true,\"partial\":true,\"events\":[{\"event\":\"purchase\",\"anonymous\":true,\"properties\":{\"currency\":\"USD\",\"amount\":499,\"item_id\":\"sword\",\"store\":\"steam\"}}]}", "a typed call is a test too: " + sent.Body);
+                BlaziumAnalytics.StartSession();
+                Program.Check(service.Sent.Count == count + 2 && service.Sent[count + 1].Body.Contains("\"session_start\""), "a session starts as a test");
+                Program.Check(BlaziumAnalytics.EndSession().Contains("\"test\":true") && service.Sent.Count == count + 2, "and its end does not reach the library");
+
                 BlaziumTestMode.BuildId = "";
                 BlaziumUser.RecordStandardEvents("build-2");
                 sent = service.Sent[service.Sent.Count - 1];

@@ -5,10 +5,11 @@ namespace Blazium.Games
     // Analytics events of the game. In a WebGL build they go through the page's analytics, which keeps
     // the player's choice, and never through the signed-in player.event call, which does not ask for it.
     // The page has one choice for all categories: usage. A refusal of error events is kept for this run,
-    // so a WebGL build calls SetConsent again at each start.
+    // so a WebGL build calls SetConsent again at each start. In the editor, test mode sends the events as tests.
     public static class BlaziumAnalytics
     {
         private static bool webErrorsRefused;
+        private static bool testSession;
 
         private static bool Web
         {
@@ -24,62 +25,62 @@ namespace Blazium.Games
 
         public static string TrackEvent(string name, string fieldsJson = "")
         {
-            return Web ? WebTrack(name, fieldsJson) : BlaziumNative.TrackEvent(name, fieldsJson);
+            return Web ? WebTrack(name, fieldsJson) : BlaziumTestMode.Record(name, fieldsJson) ?? BlaziumNative.TrackEvent(name, fieldsJson);
         }
 
         public static string LevelStart(string level, string fieldsJson = "")
         {
-            return Web ? WebTrack("level_start", Merge("\"level\":" + S(level), fieldsJson)) : BlaziumNative.LevelStart(level, fieldsJson);
+            return Web ? WebTrack("level_start", Merge("\"level\":" + S(level), fieldsJson)) : BlaziumTestMode.Record("level_start", Merge("\"level\":" + S(level), fieldsJson)) ?? BlaziumNative.LevelStart(level, fieldsJson);
         }
 
         public static string LevelComplete(string level, string fieldsJson = "")
         {
-            return Web ? WebTrack("level_complete", Merge("\"level\":" + S(level), fieldsJson)) : BlaziumNative.LevelComplete(level, fieldsJson);
+            return Web ? WebTrack("level_complete", Merge("\"level\":" + S(level), fieldsJson)) : BlaziumTestMode.Record("level_complete", Merge("\"level\":" + S(level), fieldsJson)) ?? BlaziumNative.LevelComplete(level, fieldsJson);
         }
 
         public static string LevelFail(string level, string fieldsJson = "")
         {
-            return Web ? WebTrack("level_fail", Merge("\"level\":" + S(level), fieldsJson)) : BlaziumNative.LevelFail(level, fieldsJson);
+            return Web ? WebTrack("level_fail", Merge("\"level\":" + S(level), fieldsJson)) : BlaziumTestMode.Record("level_fail", Merge("\"level\":" + S(level), fieldsJson)) ?? BlaziumNative.LevelFail(level, fieldsJson);
         }
 
         public static string CurrencyEarned(string currency, double amount, string fieldsJson = "")
         {
-            return Web ? WebTrack("currency_earned", Merge("\"currency\":" + S(currency) + ",\"amount\":" + amount.ToString("R", CultureInfo.InvariantCulture), fieldsJson)) : BlaziumNative.CurrencyEarned(currency, amount, fieldsJson);
+            return Web ? WebTrack("currency_earned", Merge("\"currency\":" + S(currency) + ",\"amount\":" + amount.ToString("R", CultureInfo.InvariantCulture), fieldsJson)) : BlaziumTestMode.Record("currency_earned", Merge("\"currency\":" + S(currency) + ",\"amount\":" + amount.ToString("R", CultureInfo.InvariantCulture), fieldsJson)) ?? BlaziumNative.CurrencyEarned(currency, amount, fieldsJson);
         }
 
         public static string CurrencySpent(string currency, double amount, string fieldsJson = "")
         {
-            return Web ? WebTrack("currency_spent", Merge("\"currency\":" + S(currency) + ",\"amount\":" + amount.ToString("R", CultureInfo.InvariantCulture), fieldsJson)) : BlaziumNative.CurrencySpent(currency, amount, fieldsJson);
+            return Web ? WebTrack("currency_spent", Merge("\"currency\":" + S(currency) + ",\"amount\":" + amount.ToString("R", CultureInfo.InvariantCulture), fieldsJson)) : BlaziumTestMode.Record("currency_spent", Merge("\"currency\":" + S(currency) + ",\"amount\":" + amount.ToString("R", CultureInfo.InvariantCulture), fieldsJson)) ?? BlaziumNative.CurrencySpent(currency, amount, fieldsJson);
         }
 
         public static string ItemAcquired(string itemId, string fieldsJson = "")
         {
-            return Web ? WebTrack("item_acquired", Merge("\"item_id\":" + S(itemId), fieldsJson)) : BlaziumNative.ItemAcquired(itemId, fieldsJson);
+            return Web ? WebTrack("item_acquired", Merge("\"item_id\":" + S(itemId), fieldsJson)) : BlaziumTestMode.Record("item_acquired", Merge("\"item_id\":" + S(itemId), fieldsJson)) ?? BlaziumNative.ItemAcquired(itemId, fieldsJson);
         }
 
         public static string ItemUsed(string itemId, string fieldsJson = "")
         {
-            return Web ? WebTrack("item_used", Merge("\"item_id\":" + S(itemId), fieldsJson)) : BlaziumNative.ItemUsed(itemId, fieldsJson);
+            return Web ? WebTrack("item_used", Merge("\"item_id\":" + S(itemId), fieldsJson)) : BlaziumTestMode.Record("item_used", Merge("\"item_id\":" + S(itemId), fieldsJson)) ?? BlaziumNative.ItemUsed(itemId, fieldsJson);
         }
 
         public static string Purchase(string currency, long amountCents, string itemId, string fieldsJson = "")
         {
-            return Web ? WebTrack("purchase", Merge("\"currency\":" + S(currency) + ",\"amount_cents\":" + amountCents.ToString(CultureInfo.InvariantCulture) + ",\"item_id\":" + S(itemId), fieldsJson)) : BlaziumNative.Purchase(currency, amountCents, itemId, fieldsJson);
+            return Web ? WebTrack("purchase", Merge("\"currency\":" + S(currency) + ",\"amount\":" + amountCents.ToString(CultureInfo.InvariantCulture) + ",\"item_id\":" + S(itemId), fieldsJson)) : BlaziumTestMode.Record("purchase", Merge("\"currency\":" + S(currency) + ",\"amount\":" + amountCents.ToString(CultureInfo.InvariantCulture) + ",\"item_id\":" + S(itemId), fieldsJson)) ?? BlaziumNative.Purchase(currency, amountCents, itemId, fieldsJson);
         }
 
         public static string AdEvent(string action, string adType, string fieldsJson = "")
         {
-            return Web ? WebTrack("ad_event", Merge("\"action\":" + S(action) + ",\"ad_type\":" + S(adType), fieldsJson)) : BlaziumNative.AdEvent(action, adType, fieldsJson);
+            return Web ? WebTrack("ad_event", Merge("\"action\":" + S(action) + ",\"ad_type\":" + S(adType), fieldsJson)) : BlaziumTestMode.Record("ad_event", Merge("\"action\":" + S(action) + ",\"ad_type\":" + S(adType), fieldsJson)) ?? BlaziumNative.AdEvent(action, adType, fieldsJson);
         }
 
         public static string ErrorEvent(string severity, string message, string fieldsJson = "")
         {
-            return Web ? WebTrack("error_event", Merge("\"severity\":" + S(severity) + ",\"message\":" + S(message), fieldsJson)) : BlaziumNative.ErrorEvent(severity, message, fieldsJson);
+            return Web ? WebTrack("error_event", Merge("\"severity\":" + S(severity) + ",\"message\":" + S(message), fieldsJson)) : BlaziumTestMode.Record("error_event", Merge("\"severity\":" + S(severity) + ",\"message\":" + S(message), fieldsJson)) ?? BlaziumNative.ErrorEvent(severity, message, fieldsJson);
         }
 
         public static string Screen(string screenName, string fieldsJson = "")
         {
-            return Web ? WebTrack("ui_action", Merge("\"name\":\"screen_view\",\"screen\":" + S(screenName), fieldsJson)) : BlaziumNative.Screen(screenName, fieldsJson);
+            return Web ? WebTrack("ui_action", Merge("\"name\":\"screen_view\",\"screen\":" + S(screenName), fieldsJson)) : BlaziumTestMode.Record("ui_action", Merge("\"name\":\"screen_view\",\"screen\":" + S(screenName), fieldsJson)) ?? BlaziumNative.Screen(screenName, fieldsJson);
         }
 
         // At most 3 fields that are added to every event. An empty object removes them.
@@ -109,12 +110,23 @@ namespace Blazium.Games
 
         public static string StartSession()
         {
-            return Web ? BlaziumWebHost.Player("analytics.startSession", "{}") : BlaziumNative.StartSession();
+            if (Web)
+            {
+                return BlaziumWebHost.Player("analytics.startSession", "{}");
+            }
+            string tested = BlaziumTestMode.Record("session_start", string.Empty);
+            testSession = tested != null;
+            return tested ?? BlaziumNative.StartSession();
         }
 
         public static string EndSession()
         {
-            return Web ? BlaziumWebHost.Player("analytics.endSession", "{}") : BlaziumNative.EndSession();
+            if (Web)
+            {
+                return BlaziumWebHost.Player("analytics.endSession", "{}");
+            }
+            // The library does not know a session that test mode started.
+            return testSession ? "{\"ok\":true,\"data\":{\"test\":true}}" : BlaziumNative.EndSession();
         }
 
         public static string SetConsent(bool crashes, bool errors, bool performance, bool usage)

@@ -378,7 +378,7 @@ namespace Blazium.Games.Tests
             BlaziumAnalytics.Purchase("USD", 499, "starter_pack", "{\"store\":\"blazium\"}");
             sent = Sent(host, "analytics.track");
             Program.Check(sent.GetProperty("name").GetString() == "purchase", "typed purchase event");
-            Program.Check(sent.GetProperty("fields").GetProperty("amount_cents").GetInt64() == 499, "purchase amount_cents");
+            Program.Check(sent.GetProperty("fields").GetProperty("amount").GetInt64() == 499, "purchase amount in cents");
 
             BlaziumAnalytics.Screen("inventory");
             sent = Sent(host, "analytics.track");
