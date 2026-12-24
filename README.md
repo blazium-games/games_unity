@@ -29,11 +29,24 @@ Pass `anonymous: true` for logic marked `auth = anonymous`. A WebGL build asks t
 BlaziumUser.RecordEvent("level_complete", "{\"score\":1200}");
 ```
 
-Register the event name for the game first. The second argument is optional: a JSON object of at most 4 KiB. The desktop library cannot send fields yet, so there a call with fields returns `NOT_SUPPORTED` and nothing is sent.
+Register the event name for the game first. The second argument is optional: a JSON object of at most 4 KiB. On desktop, fields need the library of SDK 2.4.0 or newer. An older one returns `NOT_SUPPORTED` and nothing is sent.
 
-`RecordStandardEvents(buildId)` records `session_start`. In a WebGL build it is sent without a player or device id, `buildId` must be the build the page is running, and a repeated call in one run counts once. On desktop, pass your own random id for the install as `deviceUid`. Without one, all players share one id.
+`RecordStandardEvents(buildId)` records `session_start`. In a WebGL build it is sent without a player or device id, `buildId` must be the build the page is running, and a repeated call in one run counts once. On desktop, leave `deviceUid` empty: the library of SDK 2.4.0 makes its own random install id after the player agreed. With an older library all players then share one id.
 
 In a WebGL build these two calls return `TIMEOUT`, because the page answers later. See below. Do not send an event again because of that.
+
+### Analytics and consent
+
+```csharp
+BlaziumAnalytics.SetConsent(crashes: true, errors: true, performance: true, usage: true);
+BlaziumAnalytics.LevelComplete("w1-3", "{\"score\":120}");
+```
+
+`BlaziumAnalytics` has typed calls for levels, currencies, items, purchases, ads, errors and screens. On desktop it needs the library of SDK 2.4.0 or newer; an older one returns `NOT_SUPPORTED`.
+
+With that library, set `"require_consent": true` in `game.blaze` (an older library refuses the file with this key), so that nothing is stored or sent before the player chose. Without it, events are sent until the player refuses. A refusal deletes the events that were not sent yet.
+
+In a WebGL build the page has one choice, `usage`, and one player group. Call `SetConsent` at each start there, because a refusal of error events is kept only for the run.
 
 ## Answers in a WebGL build
 
