@@ -212,6 +212,21 @@ namespace Blazium.Games
                     yield break;
                 }
                 yield return ReadHostAuth(true);
+                // The page answers once its sign-in is open. The player finishes it later.
+                long opened = Clock();
+                while (hostMine == generation && State == BlaziumSignInState.Waiting)
+                {
+                    if (Clock() - opened > 31 * 60)
+                    {
+                        Fail(hostMine, "the sign-in took too long");
+                        yield break;
+                    }
+                    yield return transport.Wait(1f);
+                    if (hostMine == generation && State == BlaziumSignInState.Waiting && BlaziumWebHost.SignedIn())
+                    {
+                        yield return ReadHostAuth(false);
+                    }
+                }
                 yield break;
             }
             if (LoggedOn)

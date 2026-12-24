@@ -109,6 +109,7 @@ namespace Blazium.Games.Tests
                 Events(host);
                 GameEvents(host);
                 LateAnswers();
+                SignInFinishes();
             }
             finally
             {
@@ -433,6 +434,73 @@ namespace Blazium.Games.Tests
             Program.Check(BlaziumUser.RecordEvent("level_1").Contains("recorded"), "an answer during the call is returned");
             BlaziumWebHost.RunCallbacks();
             Program.Check(got.Count == 0, "a returned answer is not raised again");
+        }
+
+        // Runs until the sign-in waits for the player again. False when the sign-in has ended.
+        private static bool Step(Stack<System.Collections.IEnumerator> routine, FakeTransport transport)
+        {
+            int waits = transport.Waits.Count;
+            while (routine.Count > 0)
+            {
+                if (!routine.Peek().MoveNext())
+                {
+                    routine.Pop();
+                    if (transport.Waits.Count > waits)
+                    {
+                        return true;
+                    }
+                    continue;
+                }
+                System.Collections.IEnumerator inner = routine.Peek().Current as System.Collections.IEnumerator;
+                if (inner != null)
+                {
+                    routine.Push(inner);
+                }
+            }
+            return false;
+        }
+
+        // The page answers auth.promptSignIn when its sign-in opens, not when the player is done.
+        private static void SignInFinishes()
+        {
+            const string signedIn = "{\"ok\":true,\"data\":{\"signed_in\":true,\"user_id\":\"u-2\",\"display_name\":\"Bea\"}}";
+            const string signedOut = "{\"ok\":true,\"data\":{\"signed_in\":false,\"guest\":true}}";
+            LateWebHost page = new LateWebHost();
+            BlaziumWebHost.Install(page);
+            page.Known = page.Now = signedOut;
+            FakeTransport transport = new FakeTransport();
+            BlaziumPlayerSession session = new BlaziumPlayerSession(transport, PlayerSessionTests.Game);
+            int completes = 0;
+            session.Changed += delegate { completes += session.State == BlaziumSignInState.Complete ? 1 : 0; };
+            Stack<System.Collections.IEnumerator> signIn = new Stack<System.Collections.IEnumerator>();
+            signIn.Push(session.SignIn());
+            Program.Check(Step(signIn, transport) && session.State == BlaziumSignInState.Waiting, "sign-in waits for the player");
+            Program.Check(Step(signIn, transport) && session.State == BlaziumSignInState.Waiting && !session.LoggedOn, "sign-in keeps waiting");
+            Program.Run(session.SignIn());
+            Program.Check(page.Methods.FindAll(delegate (string m) { return m == "auth.promptSignIn"; }).Count == 1, "asking again opens no second prompt");
+
+            page.Known = page.Now = signedIn;
+            BlaziumWebHost.PushEvent("auth.changed", "{\"signed_in\":true}");
+            Program.Check(!Step(signIn, transport), "sign-in ends when the player is done");
+            Program.Check(session.State == BlaziumSignInState.Complete && session.LoggedOn && session.UserUid == "u-2" && session.DisplayName == "Bea", "the player is signed in");
+            Program.Check(completes == 1, "complete is raised once");
+
+            page.Known = page.Now = signedOut;
+            BlaziumWebHost.PushEvent("auth.changed", "{\"signed_in\":false}");
+            session = new BlaziumPlayerSession(transport, PlayerSessionTests.Game);
+            signIn.Push(session.SignIn());
+            Program.Check(Step(signIn, transport) && session.State == BlaziumSignInState.Waiting, "a second sign-in waits");
+            session.Cancel();
+            page.Known = page.Now = signedIn;
+            BlaziumWebHost.PushEvent("auth.changed", "{\"signed_in\":true}");
+            Program.Check(!Step(signIn, transport) && session.State == BlaziumSignInState.Cancelled, "a cancelled sign-in stays cancelled");
+
+            FakeWebHost host = new FakeWebHost();
+            BlaziumWebHost.Install(host);
+            BlaziumApi.RequestToken("lobby");
+            BlaziumWebHost.PushEvent("auth.changed", "{\"signed_in\":true}");
+            BlaziumApi.RequestToken("lobby");
+            Program.Check(host.TokenUrls.Count == 2, "a changed sign-in drops the guest's tokens");
         }
 
         private static void Events(FakeWebHost host)
