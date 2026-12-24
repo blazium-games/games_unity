@@ -133,6 +133,7 @@ namespace Blazium.Games
             if (name == "auth.changed")
             {
                 DropAuth();
+                ForgetTokens(); // they belong to the player from before
             }
             Push(pending, MaxPending, name, json);
         }
