@@ -19,6 +19,8 @@ jobs:
           dotnet-version: "8.0.x"
       - name: Contract
         run: python tests/contract_test.py
+      - name: Release version
+        run: python tests/version_test.py
       - name: Build
         run: dotnet build BlaziumGames.csproj -c Release
       - name: Scripted API client tests

@@ -15,26 +15,9 @@ jobs:
   ci:
     uses: ./.github/workflows/ci.yml
 
-  # Third-party code runs here, with a token that can only read contents.
-  # Its only product is the version string handed to the release job.
-  version:
-    needs: ci
-    if: github.ref_name == 'master'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    outputs:
-      simple_version: ${{ steps.version.outputs.simple_version }}
-    steps:
-      - name: Get Version with Bioblaze/game-semver-action
-        id: version
-        uses: Bioblaze/game-semver-action@ed2e83561fc3b591c6046da0a36722994c659657 # v10
-        with:
-          personal_github_token: ${{ secrets.GITHUB_TOKEN }}
-
   # Holds contents write: only first-party actions pinned to a full SHA.
   release:
-    needs: version
+    needs: ci
     if: github.ref_name == 'master'
     runs-on: ubuntu-latest
     permissions:
@@ -43,23 +26,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # all tags, for the version step
       - name: Finalize version
         id: finalize
-        env:
-          COMPUTED: ${{ needs.version.outputs.simple_version }}
         run: |
           set -euo pipefail
-          BASE="2.0.0"
-          if [ -z "$COMPUTED" ]; then
-            COMPUTED="$BASE"
-          fi
-          if [[ ! "$COMPUTED" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "refusing version output that is not X.Y.Z" >&2
-            exit 1
-          fi
-          CANDIDATE="$(printf '%s\n%s\n' "$COMPUTED" "$BASE" | sort -V | tail -n1)"
-          echo "simple_version=${CANDIDATE}" >> "$GITHUB_OUTPUT"
-          echo "version ${CANDIDATE}" >> "$GITHUB_STEP_SUMMARY"
+          VERSION="$(python3 .github/scripts/next_version.py)"
+          echo "simple_version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "version ${VERSION}" >> "$GITHUB_STEP_SUMMARY"
       - name: Skip when this version is already released
         id: skip
         env:
@@ -81,33 +55,34 @@ jobs:
           set -euo pipefail
           rm -rf dist
           python3 - <<'PY'
-          import json, os, tarfile
+          import json, os, subprocess, tarfile
           from pathlib import Path
 
           ver = os.environ["VER"]
           root = Path(".").resolve()
           stage = Path("dist/package")
-          allow_files = {"package.json", "README.md", "LICENSE", "Runtime.meta", "Samples~.meta"}
+          allow_files = {"package.json", "README.md", "LICENSE", "Runtime.meta", "Samples~.meta", "Plugins.meta"}
           allow_dirs = ("Runtime/", "Samples~/", "Plugins/")
 
-          def allowed(rel: str) -> bool:
-              if rel in allow_files:
-                  return True
-              return rel.startswith(allow_dirs)
+          # Every tracked file of the package goes in, so a new folder cannot be left out.
+          tracked = subprocess.run(
+              ["git", "ls-files", "-z", "--", *sorted(allow_files), *allow_dirs],
+              check=True, capture_output=True,
+          ).stdout.decode("utf-8").split("\0")
+          for rel in filter(None, tracked):
+              dest = stage / rel
+              dest.parent.mkdir(parents=True, exist_ok=True)
+              dest.write_bytes((root / rel).read_bytes())
 
-          for dirpath, dirnames, filenames in os.walk(root):
-              rel_dir = Path(dirpath).resolve().relative_to(root).as_posix()
-              if rel_dir == ".":
-                  rel_dir = ""
-              dirnames[:] = [name for name in dirnames if name in {"Runtime", "Samples~", "Plugins", "x86_64", "Client", "Server"} or (rel_dir == "" and name in {"Runtime", "Samples~", "Plugins"})]
-              for filename in filenames:
-                  src = Path(dirpath) / filename
-                  rel = src.resolve().relative_to(root).as_posix()
-                  if not allowed(rel):
-                      continue
-                  dest = stage / rel
-                  dest.parent.mkdir(parents=True, exist_ok=True)
-                  dest.write_bytes(src.read_bytes())
+          # Unity ignores a file in an installed package when it has no .meta file.
+          no_meta = sorted(
+              path.relative_to(stage).as_posix()
+              for top in ("Runtime", "Plugins", "Samples~")
+              for path in [stage / top, *(stage / top).rglob("*")]
+              if path.suffix != ".meta" and not Path(f"{path}.meta").is_file()
+          )
+          if no_meta:
+              raise SystemExit("no .meta file: " + ", ".join(no_meta))
 
           package_path = stage / "package.json"
           package = json.loads(package_path.read_text(encoding="utf-8"))
@@ -115,7 +90,6 @@ jobs:
           package_path.write_text(json.dumps(package, indent=2) + "\n", encoding="utf-8")
 
           archive = Path(f"dist/com.blazium.games-{ver}.tgz")
-          names = []
           with tarfile.open(archive, "w:gz") as tar:
               tar.add(stage, arcname="package")
           with tarfile.open(archive, "r:gz") as tar:
@@ -136,10 +110,10 @@ jobs:
                   bad.append(name)
               if rel and rel not in allow_files and not rel.startswith(allow_dirs):
                   bad.append(name)
-          blob = archive.read_bytes()
-          for needle in needles:
-              if needle in blob:
-                  bad.append(needle.decode())
+          for item in stage.rglob("*"):
+              if item.is_file():
+                  data = item.read_bytes()
+                  bad += [f"{needle.decode()} in {item.name}" for needle in needles if needle in data]
           if bad:
               print("archive rejected: " + ", ".join(bad))
               raise SystemExit(1)
@@ -154,5 +128,6 @@ jobs:
           set -euo pipefail
           gh release create "v${VER}" \
             "dist/com.blazium.games-${VER}.tgz" \
+            --target "$GITHUB_SHA" \
             --title "v${VER}" \
             --generate-notes
