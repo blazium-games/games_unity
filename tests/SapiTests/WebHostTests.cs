@@ -1,4 +1,7 @@
+using System;
 using System.Collections.Generic;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using Blazium.Games;
 
 namespace Blazium.Games.Tests
@@ -70,6 +73,7 @@ namespace Blazium.Games.Tests
                 Guest(host);
                 Refused(host);
                 Events(host);
+                GameEvents(host);
             }
             finally
             {
@@ -258,6 +262,72 @@ namespace Blazium.Games.Tests
             BlaziumPlayerProof proof = new BlaziumPlayerProof();
             Program.Run(BlaziumPlayerVerifier.Verify(transport, "key", "token", proof));
             Program.Check(proof.Code == "NOT_SUPPORTED" && transport.Sent.Count == 0, "verifier");
+        }
+
+        // Parsed the way the page and the service read it.
+        private static JsonElement Sent(FakeWebHost host, string method)
+        {
+            Program.Check(host.Calls.Count > 0 && host.Calls[host.Calls.Count - 1] == method, method + " was called");
+            return JsonDocument.Parse(host.CallParams[host.CallParams.Count - 1]).RootElement;
+        }
+
+        private static bool Hex32(string value)
+        {
+            return Regex.IsMatch(value ?? string.Empty, "^[0-9a-f]{32}$");
+        }
+
+        private static void GameEvents(FakeWebHost host)
+        {
+            JsonElement none;
+            BlaziumUser.RecordEvent("level_1");
+            JsonElement sent = Sent(host, "player.event");
+            Program.Check(sent.TryGetProperty("event", out none) && none.GetString() == "level_1", "event name uses the event key");
+            Program.Check(!sent.TryGetProperty("name", out none) && !sent.TryGetProperty("fields", out none), "event without fields");
+
+            BlaziumUser.RecordEvent("level_complete", " {\"score\":1200,\"note\":\"a \\\"}\\\" b\"} ");
+            sent = Sent(host, "player.event");
+            Program.Check(sent.GetProperty("event").GetString() == "level_complete", "event with fields name");
+            Program.Check(sent.GetProperty("fields").GetProperty("score").GetInt32() == 1200, "event score");
+            Program.Check(sent.GetProperty("fields").GetProperty("note").GetString() == "a \"}\" b", "event text field");
+
+            int calls = host.Calls.Count;
+            foreach (string bad in new string[] { "[1]", "12", "{\"a\":1", "{},\"kind\":\"stat\"", "{}{}" })
+            {
+                Program.Check(BlaziumUser.RecordEvent("level_complete", bad).Contains("BAD_REQUEST"), "refused fields " + bad);
+            }
+            Program.Check(BlaziumUser.RecordStandardEvents(" ").Contains("BAD_REQUEST"), "launch needs a build");
+            Program.Check(host.Calls.Count == calls, "refused events do not reach the host");
+
+            BlaziumUser.RecordStandardEvents("bld_1");
+            string first = host.CallParams[host.CallParams.Count - 1];
+            sent = Sent(host, "player.events");
+            Program.Check(sent.GetProperty("launch_batch").GetBoolean() && sent.GetProperty("partial").GetBoolean(), "launch batch is partial");
+            Program.Check(sent.GetProperty("build_id").GetString() == "bld_1" && sent.GetProperty("request_id").GetString().Length > 0, "launch batch ids");
+            Program.Check(!first.Contains("device_uid") && !first.Contains("unity"), "launch batch has no device id");
+            JsonElement events = sent.GetProperty("events");
+            Program.Check(events.GetArrayLength() == 1, "one launch event");
+            JsonElement start = events[0];
+            string eventId = start.GetProperty("event_id").GetString();
+            string sessionId = start.GetProperty("session_id").GetString();
+            Program.Check(start.GetProperty("event").GetString() == "session_start" && start.GetProperty("build_id").GetString() == "bld_1", "launch event");
+            Program.Check(Hex32(eventId) && Hex32(sessionId) && eventId != sessionId, "launch event ids");
+            Program.Check(Math.Abs(DateTimeOffset.UtcNow.ToUnixTimeSeconds() - start.GetProperty("client_time").GetInt64()) < 60, "launch event time");
+
+            BlaziumUser.RecordStandardEvents("bld_2");
+            Program.Check(host.CallParams[host.CallParams.Count - 1] == first.Replace("bld_1", "bld_2"), "another build id keeps the ids of the run");
+            BlaziumUser.RecordStandardEvents("bld_1", "device-1");
+            Program.Check(host.CallParams[host.CallParams.Count - 1] == first, "a repeated launch call sends the same event");
+            BlaziumWebHost.Install(host);
+            BlaziumUser.RecordStandardEvents("bld_1");
+            Program.Check(host.CallParams[host.CallParams.Count - 1] != first, "a new run has new ids");
+
+            BlaziumWebHost.Reset();
+            Program.Check(BlaziumUser.RecordEvent("level_complete", "{\"score\":1}").Contains("NOT_SUPPORTED"), "desktop refuses fields instead of dropping them");
+            object device = typeof(BlaziumUser).GetMethod("RecordStandardEvents").GetParameters()[1].DefaultValue;
+            Program.Check((string)device == string.Empty, "no default device id");
+            BlaziumWebHost.Install(host);
+            host.Calls.Clear();
+            host.CallParams.Clear();
         }
 
         private static void Events(FakeWebHost host)
