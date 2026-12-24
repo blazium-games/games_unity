@@ -458,7 +458,7 @@ namespace Blazium.Games
         }
 
         // One object and nothing after it. The page parses the JSON itself.
-        private static bool IsObject(string json)
+        internal static bool IsObject(string json)
         {
             if (json.Length == 0 || json[0] != '{')
             {
@@ -682,7 +682,7 @@ namespace Blazium.Games
             return DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         }
 
-        private static string Fail(string code, string message)
+        internal static string Fail(string code, string message)
         {
             return "{\"ok\":false,\"code\":\"" + Esc(code) + "\",\"error\":\"" + Esc(message) + "\"}";
         }

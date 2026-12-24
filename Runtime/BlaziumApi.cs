@@ -276,7 +276,7 @@ namespace Blazium.Games
             return "{\"ok\":true,\"state\":\"" + session.State.ToString().ToLowerInvariant() + "\",\"login_url\":\"" + BlaziumWebHost.Q(session.LoginUrl) + "\",\"user_code\":\"" + BlaziumWebHost.Q(session.UserCode) + "\",\"verification_url\":\"" + BlaziumWebHost.Q(session.VerificationUrl) + "\"}";
         }
 
-        static void Pump(IEnumerator routine)
+        internal static void Pump(IEnumerator routine)
         {
             if (routine == null)
             {
@@ -304,7 +304,14 @@ namespace Blazium.Games
         {
             UnityEngine.GameObject host = new UnityEngine.GameObject("BlaziumConnect");
             UnityEngine.Object.DontDestroyOnLoad(host);
-            host.AddComponent<BlaziumConnectRunner>().StartCoroutine(routine);
+            BlaziumConnectRunner runner = host.AddComponent<BlaziumConnectRunner>();
+            runner.StartCoroutine(runner.Finish(routine));
+        }
+
+        private System.Collections.IEnumerator Finish(System.Collections.IEnumerator routine)
+        {
+            yield return routine;
+            Destroy(gameObject);
         }
     }
 }

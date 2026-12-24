@@ -33,6 +33,19 @@ Register the event name for the game first. The second argument is optional: a J
 
 `RecordStandardEvents(buildId)` records `session_start`. In a WebGL build it is sent without a player or device id, `buildId` must be the build the page is running, and a repeated call in one run counts once. On desktop, pass your own random id for the install as `deviceUid`. Without one, all players share one id.
 
+### Test mode
+
+Test mode is on in the Unity editor. An event is sent at once, marked as a test so it never counts as a player, and the Console shows what the service said:
+
+```csharp
+BlaziumTestMode.GameUid = "<game_uid>";
+BlaziumTestMode.BuildId = "<build_id>";     // any registered build of the game
+BlaziumUser.RecordEvent("level_complete", "{\"scroe\":1200}");
+// [Blazium test] level_complete: accepted, but level_complete has no field scroe. Did you mean score?
+```
+
+No launcher, sign-in or library is needed. While the two ids are missing, events go the normal way and the Console says so once. `BlaziumTestMode.Enabled = false` turns it off. Set `BlaziumTestMode.Log` to receive the lines yourself. Players' builds never use it unless you set `Enabled`.
+
 In a WebGL build these two calls return `TIMEOUT`, because the page answers later. See below. Do not send an event again because of that.
 
 ## Answers in a WebGL build
