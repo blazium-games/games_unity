@@ -204,7 +204,6 @@ namespace Blazium.Games
         }
 
         // fieldsJson is a JSON object, such as {"score":1200}. The service takes at most 4 KiB.
-        // The desktop library cannot send fields yet, so there a call with fields is refused.
         public static string RecordEvent(string name, string fieldsJson)
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -214,9 +213,14 @@ namespace Blazium.Games
             {
                 return BlaziumWebHost.RecordEvent(name, fieldsJson);
             }
+            string tested = BlaziumTestMode.Record(name, fieldsJson);
+            if (tested != null)
+            {
+                return tested;
+            }
             if (!BlaziumWebHost.NoFields(fieldsJson))
             {
-                return BlaziumWebHost.FieldsUnsupported();
+                return BlaziumNative.TrackEvent(name, fieldsJson);
             }
             return BlaziumNative.RecordEvent(name);
 #endif
@@ -233,7 +237,7 @@ namespace Blazium.Games
             {
                 return BlaziumWebHost.RecordLaunch(buildId);
             }
-            return BlaziumNative.RecordStandardEvents(buildId, deviceUid);
+            return BlaziumTestMode.Record("session_start", string.Empty, buildId) ?? BlaziumNative.RecordStandardEvents(buildId, deviceUid);
 #endif
         }
 

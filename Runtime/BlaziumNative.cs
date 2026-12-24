@@ -184,6 +184,66 @@ namespace Blazium.Games
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         private static extern IntPtr BlaziumAPI_ServerProgressRead(byte[] serverKey, byte[] userUid);
 
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_TrackEvent(byte[] name, byte[] fieldsJson);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_LevelStart(byte[] level, byte[] fieldsJson);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_LevelComplete(byte[] level, byte[] fieldsJson);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_LevelFail(byte[] level, byte[] fieldsJson);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_CurrencyEarned(byte[] currency, double amount, byte[] fieldsJson);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_CurrencySpent(byte[] currency, double amount, byte[] fieldsJson);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_ItemAcquired(byte[] itemId, byte[] fieldsJson);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_ItemUsed(byte[] itemId, byte[] fieldsJson);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_Purchase(byte[] currency, long amountCents, byte[] itemId, byte[] fieldsJson);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_AdEvent(byte[] action, byte[] adType, byte[] fieldsJson);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_ErrorEvent(byte[] severity, byte[] message, byte[] fieldsJson);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_Screen(byte[] screenName, byte[] fieldsJson);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_SetGlobalFields(byte[] fieldsJson);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_SetPlayerGroup(byte[] group, byte[] value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_StartSession();
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_EndSession();
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_SetConsent(byte[] choicesJson);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_FlushEvents();
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_ResetInstallId();
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_DeleteMyData();
+
         private static bool Live(BlaziumSession.Kind kind)
         {
             return BlaziumSession.Current == kind;
@@ -498,6 +558,126 @@ namespace Blazium.Games
         internal static string ServerProgressRead(string serverKey, string userUid)
         {
             return ServerString(() => Copy(BlaziumAPI_ServerProgressRead(Utf8(serverKey), Utf8(userUid))));
+        }
+
+        internal static string TrackEvent(string name, string fieldsJson)
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_TrackEvent(Utf8(name), Utf8(fieldsJson))));
+        }
+
+        internal static string LevelStart(string level, string fieldsJson)
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_LevelStart(Utf8(level), Utf8(fieldsJson))));
+        }
+
+        internal static string LevelComplete(string level, string fieldsJson)
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_LevelComplete(Utf8(level), Utf8(fieldsJson))));
+        }
+
+        internal static string LevelFail(string level, string fieldsJson)
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_LevelFail(Utf8(level), Utf8(fieldsJson))));
+        }
+
+        internal static string CurrencyEarned(string currency, double amount, string fieldsJson)
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_CurrencyEarned(Utf8(currency), amount, Utf8(fieldsJson))));
+        }
+
+        internal static string CurrencySpent(string currency, double amount, string fieldsJson)
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_CurrencySpent(Utf8(currency), amount, Utf8(fieldsJson))));
+        }
+
+        internal static string ItemAcquired(string itemId, string fieldsJson)
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_ItemAcquired(Utf8(itemId), Utf8(fieldsJson))));
+        }
+
+        internal static string ItemUsed(string itemId, string fieldsJson)
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_ItemUsed(Utf8(itemId), Utf8(fieldsJson))));
+        }
+
+        internal static string Purchase(string currency, long amountCents, string itemId, string fieldsJson)
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_Purchase(Utf8(currency), amountCents, Utf8(itemId), Utf8(fieldsJson))));
+        }
+
+        internal static string AdEvent(string action, string adType, string fieldsJson)
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_AdEvent(Utf8(action), Utf8(adType), Utf8(fieldsJson))));
+        }
+
+        internal static string ErrorEvent(string severity, string message, string fieldsJson)
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_ErrorEvent(Utf8(severity), Utf8(message), Utf8(fieldsJson))));
+        }
+
+        internal static string Screen(string screenName, string fieldsJson)
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_Screen(Utf8(screenName), Utf8(fieldsJson))));
+        }
+
+        internal static string SetGlobalFields(string fieldsJson)
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_SetGlobalFields(Utf8(fieldsJson))));
+        }
+
+        internal static string SetPlayerGroup(string group, string value)
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_SetPlayerGroup(Utf8(group), Utf8(value))));
+        }
+
+        internal static string StartSession()
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_StartSession()));
+        }
+
+        internal static string EndSession()
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_EndSession()));
+        }
+
+        internal static string SetConsent(string choicesJson)
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_SetConsent(Utf8(choicesJson))));
+        }
+
+        internal static string FlushEvents()
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_FlushEvents()));
+        }
+
+        internal static string ResetInstallId()
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_ResetInstallId()));
+        }
+
+        internal static string DeleteMyData()
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_DeleteMyData()));
+        }
+
+        private static string AnalyticsString(Func<string> call)
+        {
+            if (!Live(BlaziumSession.Kind.Client))
+            {
+                return BlaziumWebHost.FieldsUnsupported();
+            }
+            try
+            {
+                return call();
+            }
+            catch (EntryPointNotFoundException)
+            {
+                return BlaziumWebHost.FieldsUnsupported();
+            }
+            catch (DllNotFoundException)
+            {
+                return BlaziumWebHost.FieldsUnsupported();
+            }
         }
 
         internal static string DecodeError(byte[] buf)
