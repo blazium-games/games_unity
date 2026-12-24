@@ -194,7 +194,9 @@ namespace Blazium.Games
                 LoginUrl = UserCode = VerificationUrl = Gate = Error = string.Empty;
                 ExpiresIn = 0;
                 SetState(BlaziumSignInState.Starting);
-                string raw = BlaziumWebHost.PromptSignIn();
+                BlaziumWebReply answer = new BlaziumWebReply();
+                yield return BlaziumWebHost.Ask("auth.promptSignIn", "{}", answer);
+                string raw = answer.Json;
                 if (hostMine != generation)
                 {
                     yield break;
@@ -344,7 +346,9 @@ namespace Blazium.Games
         {
             if (BlaziumWebHost.Active)
             {
-                string raw = BlaziumWebHost.Player("auth.logout", "{}");
+                BlaziumWebReply answer = new BlaziumWebReply();
+                yield return BlaziumWebHost.Ask("auth.logout", "{}", answer);
+                string raw = answer.Json;
                 if (!BlaziumWebHost.Ok(raw))
                 {
                     Error = BlaziumJson.Field(raw, "message");
@@ -355,6 +359,7 @@ namespace Blazium.Games
                     Notify();
                     yield break;
                 }
+                generation++; // an older question about the sign-in no longer counts
                 Drop(BlaziumSignInState.Idle);
                 yield break;
             }
@@ -509,7 +514,9 @@ namespace Blazium.Games
             {
                 reply.Username = reply.Token = reply.Host = reply.Code = reply.Error = string.Empty;
                 reply.Port = 0;
-                string raw = BlaziumWebHost.Player("chat.token", "{}");
+                BlaziumWebReply answer = new BlaziumWebReply();
+                yield return BlaziumWebHost.Ask("chat.token", "{}", answer);
+                string raw = answer.Json;
                 reply.Ok = BlaziumWebHost.Ok(raw);
                 reply.Token = BlaziumJson.Field(raw, "token");
                 reply.Username = BlaziumJson.Field(raw, "username");
@@ -728,7 +735,14 @@ namespace Blazium.Games
         // The play page already holds the session. signed_in comes from auth.getState.
         private IEnumerator ReadHostAuth(bool signing)
         {
-            string raw = BlaziumWebHost.AuthState();
+            int mine = generation;
+            BlaziumWebReply answer = new BlaziumWebReply();
+            yield return BlaziumWebHost.Ask("auth.getState", "{}", answer);
+            if (mine != generation)
+            {
+                yield break;
+            }
+            string raw = answer.Json;
             hostSignedIn = BlaziumJson.Field(raw, "signed_in") == "true";
             string uid = BlaziumJson.Field(raw, "user_id");
             if (uid.Length > 0)

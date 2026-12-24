@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
@@ -20,6 +21,23 @@ namespace Blazium.Games
         string DiscordApplicationId();
     }
 
+    // A host whose answer comes after the call returned. It reports each one to BlaziumWebHost.Complete.
+    internal interface IBlaziumLateHost
+    {
+        void Begin(int id, string method, string paramsJson);
+        // The auth.getState answer the page can give at once, or empty when it does not know yet.
+        string KnownAuth();
+    }
+
+    internal sealed class BlaziumWebReply
+    {
+        public string Method = string.Empty;
+        public string Json = string.Empty;
+        public bool Done;
+        public bool Announce;
+        public int Epoch;
+    }
+
     public static class BlaziumWebHost
     {
         // Set by the game when it ships as a Discord activity. 17 to 20 digits.
@@ -27,11 +45,25 @@ namespace Blazium.Games
 
         public static event Action<string, string> HostEvent;
 
+        // The page answers after a call has returned, so the call returns TIMEOUT. The answer comes here
+        // with the page's method name, such as "player.event". It is raised from BlaziumApi.RunCallbacks.
+        public static event Action<string, string> HostReply;
+
         private static IBlaziumWebHost current;
         private static readonly Dictionary<string, CachedToken> tokens = new Dictionary<string, CachedToken>();
         private static readonly List<Pending> pending = new List<Pending>();
+        private static readonly List<Pending> replies = new List<Pending>();
+        private static readonly Dictionary<int, BlaziumWebReply> waiting = new Dictionary<int, BlaziumWebReply>();
+        private static int nextCall;
+        // Moves on when the sign-in changes, so an older answer cannot bring the old player back.
+        private static int authEpoch;
+        private static long authAskedAt;
+        private static string authJson = string.Empty;
 
         private const int MaxPending = 32;
+        private const int MaxReplies = 256;
+        private const int MaxWaitSeconds = 60;
+        private static readonly string NotYet = Fail("TIMEOUT", "the page has not answered yet");
 
         // Request id, event id, session id and time of this run's session_start.
         private static string[] launch;
@@ -65,6 +97,7 @@ namespace Blazium.Games
             current = host;
             ForgetTokens();
             pending.Clear();
+            ForgetReplies();
             launch = null;
         }
 
@@ -75,20 +108,45 @@ namespace Blazium.Games
             ForgetTokens();
             pending.Clear();
             launch = null;
+            ForgetReplies();
             HostEvent = null;
+            HostReply = null;
             BlaziumSession.Current = BlaziumSession.Kind.None;
+        }
+
+        private static void ForgetReplies()
+        {
+            replies.Clear();
+            waiting.Clear();
+            DropAuth();
+        }
+
+        private static void DropAuth()
+        {
+            authEpoch++;
+            authAskedAt = 0;
+            authJson = string.Empty;
         }
 
         internal static void PushEvent(string name, string json)
         {
-            if (pending.Count >= MaxPending)
+            if (name == "auth.changed")
             {
-                pending.RemoveAt(0);
+                DropAuth();
+            }
+            Push(pending, MaxPending, name, json);
+        }
+
+        private static void Push(List<Pending> queue, int max, string name, string json)
+        {
+            if (queue.Count >= max)
+            {
+                queue.RemoveAt(0);
             }
             Pending item = new Pending();
             item.Name = name ?? string.Empty;
             item.Json = string.IsNullOrEmpty(json) ? "{}" : json;
-            pending.Add(item);
+            queue.Add(item);
         }
 
         // Drained from BlaziumApi.RunCallbacks, which BlaziumTick calls each frame.
@@ -97,13 +155,18 @@ namespace Blazium.Games
 #if UNITY_WEBGL && !UNITY_EDITOR
             EnsureListen();
 #endif
-            Action<string, string> handler = HostEvent;
-            if (handler == null || pending.Count == 0)
+            Drain(pending, HostEvent);
+            Drain(replies, HostReply);
+        }
+
+        private static void Drain(List<Pending> queue, Action<string, string> handler)
+        {
+            if (handler == null || queue.Count == 0)
             {
                 return;
             }
-            Pending[] batch = pending.ToArray();
-            pending.Clear();
+            Pending[] batch = queue.ToArray();
+            queue.Clear();
             for (int i = 0; i < batch.Length; i++)
             {
                 handler(batch[i].Name, batch[i].Json);
@@ -115,7 +178,14 @@ namespace Blazium.Games
 #if UNITY_WEBGL && !UNITY_EDITOR
             EnsureListen();
 #endif
-            return ToInit(Ready(), out error);
+            string raw = Ready();
+            if (ReferenceEquals(raw, NotYet))
+            {
+                // The page is there and was told. Ask who is signed in now, so the answer is there early.
+                AuthState();
+                raw = "{\"ok\":true}";
+            }
+            return ToInit(raw, out error);
         }
 
         internal static void ShutdownClient()
@@ -152,9 +222,26 @@ namespace Blazium.Games
             return Call("auth.promptSignIn", "{}");
         }
 
+        // The last state the page gave. Each call asks again, one question at a time.
         internal static string AuthState()
         {
-            return Call("auth.getState", "{}");
+            IBlaziumWebHost host = Host();
+            IBlaziumLateHost late = host as IBlaziumLateHost;
+            if (late == null || !host.HasHost())
+            {
+                return Call("auth.getState", "{}");
+            }
+            if (Now() - authAskedAt > MaxWaitSeconds)
+            {
+                authAskedAt = Now();
+                Begin(late, "auth.getState", "{}");
+            }
+            if (authJson.Length > 0)
+            {
+                return authJson;
+            }
+            string known = late.KnownAuth();
+            return string.IsNullOrEmpty(known) ? NotYet : known;
         }
 
         internal static bool SignedIn()
@@ -203,7 +290,7 @@ namespace Blazium.Games
             return Call("lobby.iceServers", "{\"session_id\":\"" + Esc(sessionId) + "\"}");
         }
 
-        internal static string SapiCall(string logic, string method, string body, bool anonymous, string idempotencyKey, string channel)
+        internal static string SapiParams(string logic, string method, string body, bool anonymous, string idempotencyKey, string channel)
         {
             string verb = string.IsNullOrEmpty(method) ? "POST" : method;
             StringBuilder sb = new StringBuilder();
@@ -239,7 +326,7 @@ namespace Blazium.Games
                 sb.Append(",\"channel\":\"").Append(Esc(channel)).Append('"');
             }
             sb.Append('}');
-            return Call("sapi.call", sb.ToString());
+            return sb.ToString();
         }
 
         internal static void ApplySapi(string json, BlaziumSapiResult result)
@@ -422,6 +509,66 @@ namespace Blazium.Games
             return BlaziumJson.Field(json, "ok") == "true";
         }
 
+        private static BlaziumWebReply Begin(IBlaziumLateHost late, string method, string paramsJson)
+        {
+            BlaziumWebReply reply = new BlaziumWebReply();
+            reply.Method = method;
+            reply.Epoch = authEpoch;
+            int id = ++nextCall;
+            waiting[id] = reply;
+            late.Begin(id, method, string.IsNullOrEmpty(paramsJson) ? "{}" : paramsJson);
+            return reply;
+        }
+
+        internal static void Complete(int id, string json)
+        {
+            BlaziumWebReply reply;
+            if (!waiting.TryGetValue(id, out reply))
+            {
+                return;
+            }
+            waiting.Remove(id);
+            reply.Json = string.IsNullOrEmpty(json) ? Fail("SERVER_ERROR", "the page sent an empty answer") : json;
+            reply.Done = true;
+            if (reply.Method == "auth.getState")
+            {
+                if (reply.Epoch == authEpoch)
+                {
+                    authAskedAt = 0;
+                    authJson = reply.Json;
+                }
+            }
+            else if (reply.Method == "auth.logout" && Ok(reply.Json))
+            {
+                DropAuth();
+            }
+            if (reply.Announce)
+            {
+                Push(replies, MaxReplies, reply.Method, reply.Json);
+            }
+        }
+
+        // For coroutines: waits for the page's answer. The answer does not go to HostReply.
+        internal static IEnumerator Ask(string method, string paramsJson, BlaziumWebReply result)
+        {
+            IBlaziumWebHost host = Host();
+            IBlaziumLateHost late = host as IBlaziumLateHost;
+            if (late == null || !host.HasHost())
+            {
+                result.Json = Call(method, paramsJson);
+                yield break;
+            }
+            BlaziumWebReply reply = Begin(late, method, paramsJson);
+            int id = nextCall;
+            long until = Now() + MaxWaitSeconds;
+            while (!reply.Done && Now() < until)
+            {
+                yield return null;
+            }
+            waiting.Remove(id);
+            result.Json = reply.Done ? reply.Json : NotYet;
+        }
+
         private static string HostOnly(string method, string paramsJson)
         {
             if (!Active)
@@ -437,6 +584,13 @@ namespace Blazium.Games
             if (host == null || !host.HasHost())
             {
                 return Fail("NO_HOST", "window.Blazium is not available");
+            }
+            IBlaziumLateHost late = host as IBlaziumLateHost;
+            if (late != null)
+            {
+                BlaziumWebReply reply = Begin(late, method, paramsJson);
+                reply.Announce = !reply.Done;
+                return reply.Done ? reply.Json : NotYet;
             }
             string raw = host.Call(method, string.IsNullOrEmpty(paramsJson) ? "{}" : paramsJson);
             if (string.IsNullOrEmpty(raw))
@@ -607,6 +761,10 @@ namespace Blazium.Games
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate void HostEventFn(string name, string json);
 
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void HostReplyFn(int id, string json);
+
+        private static readonly HostReplyFn pinnedReply = OnHostReply;
         private static bool listening;
         private static HostEventFn pinned;
 
@@ -615,6 +773,12 @@ namespace Blazium.Games
 
         [DllImport("__Internal")]
         private static extern string BlaziumWeb_Call(string method, string paramsJson);
+
+        [DllImport("__Internal")]
+        private static extern void BlaziumWeb_Begin(int id, string method, string paramsJson, HostReplyFn callback);
+
+        [DllImport("__Internal")]
+        private static extern string BlaziumWeb_KnownAuth();
 
         [DllImport("__Internal")]
         private static extern string BlaziumWeb_Token(string url, string audience);
@@ -632,6 +796,12 @@ namespace Blazium.Games
         private static void OnHostEvent(string name, string json)
         {
             PushEvent(name, json);
+        }
+
+        [AOT.MonoPInvokeCallback(typeof(HostReplyFn))]
+        private static void OnHostReply(int id, string json)
+        {
+            Complete(id, json);
         }
 
         private static void EnsureListen()
@@ -653,7 +823,7 @@ namespace Blazium.Games
             }
         }
 
-        private sealed class JsBlaziumWebHost : IBlaziumWebHost
+        private sealed class JsBlaziumWebHost : IBlaziumWebHost, IBlaziumLateHost
         {
             internal static readonly JsBlaziumWebHost Instance = new JsBlaziumWebHost();
 
@@ -672,6 +842,16 @@ namespace Blazium.Games
             public string Call(string method, string paramsJson)
             {
                 return BlaziumWeb_Call(method, paramsJson ?? "{}");
+            }
+
+            public void Begin(int id, string method, string paramsJson)
+            {
+                BlaziumWeb_Begin(id, method, paramsJson ?? "{}", pinnedReply);
+            }
+
+            public string KnownAuth()
+            {
+                return BlaziumWeb_KnownAuth();
             }
 
             public string PostToken(string url, string audience)

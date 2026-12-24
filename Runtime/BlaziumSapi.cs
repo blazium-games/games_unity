@@ -193,7 +193,9 @@ namespace Blazium.Games
                 string channelHeader;
                 request.Headers.TryGetValue("X-Blazium-Channel", out channelHeader);
                 string payload = request.Method == "GET" ? (body ?? string.Empty) : request.Body;
-                BlaziumWebHost.ApplySapi(BlaziumWebHost.SapiCall(logic, request.Method, payload, anonymous, idempotency, channelHeader), result);
+                BlaziumWebReply answer = new BlaziumWebReply();
+                yield return BlaziumWebHost.Ask("sapi.call", BlaziumWebHost.SapiParams(logic, request.Method, payload, anonymous, idempotency, channelHeader), answer);
+                BlaziumWebHost.ApplySapi(answer.Json, result);
                 yield break;
             }
             bool refreshedAfter401 = false;
