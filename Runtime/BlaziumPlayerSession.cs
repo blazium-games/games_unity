@@ -438,7 +438,7 @@ namespace Blazium.Games
 
         // ---- tokens ------------------------------------------------------------------------------------
 
-        // The short-lived token a service wants ("sapi", "lobby" or "server"). Renews the session first
+        // The short-lived token a service wants ("sapi", "lobby", "server" or "events"). Renews the session first
         // when it is due, and reuses a token until a minute before it ends. Never returns the session.
         public IEnumerator Get(string audience, BlaziumTokenReply reply)
         {
@@ -449,9 +449,9 @@ namespace Blazium.Games
                 yield break;
             }
             string want = (audience ?? string.Empty).Trim().ToLowerInvariant();
-            if (want != "sapi" && want != "lobby" && want != "server")
+            if (want != "sapi" && want != "lobby" && want != "server" && want != "events")
             {
-                Refuse(reply, "bad_audience", "audience must be sapi, lobby or server");
+                Refuse(reply, "bad_audience", "audience must be sapi, lobby, server or events");
                 yield break;
             }
             if (session.Length == 0)
@@ -472,6 +472,7 @@ namespace Blazium.Games
                 yield break;
             }
             string used = session;
+            int asked = epoch;
             BlaziumSapiResult res = new BlaziumSapiResult();
             yield return transport.Send(Json("POST", ApiBase.TrimEnd('/') + "/private/games/" + Uri.EscapeDataString(GameUid) + "/tokens", "{\"audience\":\"" + want + "\"}", used), res);
             if (res.Status == 401)
@@ -501,12 +502,103 @@ namespace Blazium.Games
             parsed.Audience = want;
             parsed.GameUid = GameUid;
             NativeTokenSource.Copy(parsed, reply);
+            if (asked != epoch)
+            {
+                yield break; // the sign-in changed meanwhile, so the next call asks again
+            }
             int margin = parsed.ExpiresIn > 120 ? 60 : parsed.ExpiresIn / 2;
             TokenEntry entry = new TokenEntry();
             entry.Reply = parsed;
             entry.Until = Clock() + Math.Max(0, parsed.ExpiresIn - margin);
             entry.Epoch = epoch;
             cache[want] = entry;
+        }
+
+        // ---- launches ----------------------------------------------------------------------------------
+
+        // Says that this build started for the signed-in player, so the launch counts for the health
+        // shown on the game's store page. Call it once per run, when the first screen is up.
+        // installId is a random id you keep on the device: 32 lowercase hex characters.
+        // Nothing is sent when nobody is signed in or playerAgreed is false. Pass true only if the
+        // player said yes to analytics. A 202 with "verified":true in the body means the launch counts.
+        public IEnumerator RecordLaunch(string buildId, string installId, int bootMilliseconds, bool playerAgreed, BlaziumSapiResult result)
+        {
+            string build = (buildId ?? string.Empty).Trim();
+            if (!playerAgreed)
+            {
+                Stop(result, "no_consent", "the player has not agreed to analytics");
+                yield break;
+            }
+            if (BlaziumWebHost.Active)
+            {
+                Stop(result, "NOT_SUPPORTED", "a browser build records launches through the page");
+                yield break;
+            }
+            if (build.Length == 0 || !IsInstallId(installId))
+            {
+                Stop(result, "bad_request", "send the build id and an install id of 32 lowercase hex characters");
+                yield break;
+            }
+            if (session.Length == 0)
+            {
+                Stop(result, "not_logged_on", "sign in before recording a launch");
+                yield break;
+            }
+            string player = UserUid;
+            string started = Clock().ToString(System.Globalization.CultureInfo.InvariantCulture);
+            BlaziumTokenReply token = new BlaziumTokenReply();
+            if (!BlaziumTestMode.Enabled)
+            {
+                yield return Get("events", token);
+                if (!token.Ok)
+                {
+                    Stop(result, token.Code, token.Error);
+                    yield break;
+                }
+                if (session.Length == 0 || UserUid != player)
+                {
+                    Stop(result, "not_logged_on", "the player signed out");
+                    yield break;
+                }
+            }
+            BlaziumSapiRequest request = Json("POST", ApiBase.TrimEnd('/') + "/public/events",
+                (BlaziumTestMode.Enabled ? "{\"editor_test\":true," : "{") + "\"partial\":true,\"events\":[{\"event\":\"boot_ok\",\"event_id\":\"" + Guid.NewGuid().ToString("N")
+                + "\",\"session_id\":\"" + Guid.NewGuid().ToString("N") + "\",\"client_time\":" + started + ",\"anonymous\":false,\"install_id\":\"" + installId
+                + "\",\"ms\":" + Math.Max(0, Math.Min(600000, bootMilliseconds)).ToString(System.Globalization.CultureInfo.InvariantCulture) + "}]}", token.Token);
+            request.Headers["X-App-Id"] = GameUid;
+            request.Headers["X-Build-Id"] = build;
+            yield return transport.Send(request, result);
+            result.Success = result.Status == 202 && BlaziumJson.Field(result.Body, "count") == "1";
+            if (!result.Success)
+            {
+                result.ErrorKey = result.Status == 0 ? "service_unavailable" : "http_" + result.Status;
+                result.Message = result.Status == 0 ? "the service could not be reached" : Refusal(result.Body);
+            }
+        }
+
+        private static void Stop(BlaziumSapiResult result, string key, string message)
+        {
+            result.Success = false;
+            result.Status = 0;
+            result.Body = string.Empty;
+            result.ErrorKey = key;
+            result.Message = message;
+        }
+
+        private static bool IsInstallId(string id)
+        {
+            if (id == null || id.Length != 32 || id.Trim('0').Length == 0)
+            {
+                return false;
+            }
+            foreach (char c in id)
+            {
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')))
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         public void Forget()

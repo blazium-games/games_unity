@@ -78,6 +78,20 @@ In a WebGL build `SignIn` opens the page's own sign-in, so there is no link or c
 
 The session is never written to `PlayerPrefs` as plain text (`PlayerPrefs` is **not encrypted**). The default store seals it with Windows DPAPI on Windows and keeps it in memory only on other platforms, so the player signs in again on the next run. On a phone or console pass `new BlaziumPlayerPrefsStore(gameUid, protector)` with an `IBlaziumSecretProtector` over the Keystore or the Keychain, or implement `IBlaziumSessionStore` over protected save data. A plain-text session left by 2.2.0 is erased the first time the store is used. The `Player sign-in` sample (Package Manager, Samples) shows the full flow. The runtime is netstandard2.0; the logic is covered by `tests/SapiTests` (run with `dotnet run`), the Unity-only parts compile only inside Unity and were not run in an editor here. When a native library is present `BlaziumSapi` still prefers it, so a game that runs both in and out of the launcher needs no change.
 
+### Launches that count for the store
+
+The [launch health](https://docs.blazium.games/docs/crash-reporting#launches-that-count-for-the-store) on a store page counts signed-in players only. Record the launch once per run, when your first screen is up:
+
+```csharp
+var result = new BlaziumSapiResult();
+yield return session.RecordLaunch("<build_id>", installId, (int)(Time.realtimeSinceStartup * 1000), playerAgreed, result);
+```
+
+- `playerAgreed` is the player's own yes to analytics. Nothing is sent when it is `false` or when nobody is signed in.
+- `installId` is a random id that you keep on the device, such as `Guid.NewGuid().ToString("N")` saved in `PlayerPrefs`. Delete it when the player withdraws the yes.
+- The launch counts when `result.Body` says `"verified":true`. The player must hold the game, have a confirmed account and not work on it.
+- In the editor with test mode on, it is sent as a test and never counts. A WebGL build answers `NOT_SUPPORTED`.
+
 ## Platform
 
 - Docs: [docs.blazium.games](https://docs.blazium.games) and the map [llms.txt](https://docs.blazium.games/llms.txt)
