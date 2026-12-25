@@ -10,6 +10,7 @@ namespace Blazium.Games.Tests
     internal sealed class FakeService : IBlaziumSapiTransport
     {
         public readonly List<string> Log = new List<string>();
+        public readonly List<BlaziumSapiRequest> Sent = new List<BlaziumSapiRequest>();
         public string ValidSession = string.Empty;
         public string LoginPhase = "waiting";
         public string LoginSession = string.Empty;
@@ -41,6 +42,7 @@ namespace Blazium.Games.Tests
         public IEnumerator Send(BlaziumSapiRequest request, BlaziumSapiResult result)
         {
             Log.Add(request.Method + " " + request.Url);
+            Sent.Add(request);
             result.Status = 0;
             result.Body = string.Empty;
             if (Unreachable)
@@ -53,6 +55,12 @@ namespace Blazium.Games.Tests
             bool authed = ValidSession.Length > 0 && auth == "Bearer " + ValidSession;
             string url = request.Url;
             result.Status = 200;
+            if (url.EndsWith("/public/events"))
+            {
+                result.Status = 202;
+                result.Body = "{\"ok\":true,\"count\":1,\"verified\":true,\"rejected\":[]}";
+                yield break;
+            }
             if (url.Contains("login.blazium.online/api/v1/session"))
             {
                 if (request.Method == "POST")
@@ -137,7 +145,7 @@ namespace Blazium.Games.Tests
             else if (url.Contains("/tokens"))
             {
                 TokensIssued++;
-                string aud = request.Body.Contains("server") ? "server" : (request.Body.Contains("lobby") ? "lobby" : "sapi");
+                string aud = request.Body.Contains("events") ? "events" : request.Body.Contains("server") ? "server" : (request.Body.Contains("lobby") ? "lobby" : "sapi");
                 result.Body = "{\"data\":{\"token\":\"scoped-" + aud + "-" + TokensIssued + "\",\"expires_in\":900,\"expires_at\":\"2099-01-01T00:00:00Z\"}}";
             }
             else if (url.Contains("/private/irc/token"))
@@ -236,8 +244,61 @@ namespace Blazium.Games.Tests
             pump.StepUntil(delegate { return pump.Done; });
         }
 
+        // A launch is sent only for a signed-in player who agreed, with an "events" token.
+        private static void RecordsLaunches()
+        {
+            FakeService fake = new FakeService();
+            fake.Now = 1700000000;
+            BlaziumPlayerSession session = new BlaziumPlayerSession(fake, Game, new BlaziumMemorySessionStore());
+            session.Clock = delegate { return fake.Now; };
+            SignIn(session, fake);
+            const string install = "5eed5eed5eed5eed5eed5eed5eed5eed";
+            int before = fake.Sent.Count;
+            BlaziumSapiResult r = new BlaziumSapiResult();
+            Program.Run(session.RecordLaunch("build-1", install, 900, false, r));
+            Check(!r.Success && r.ErrorKey == "no_consent" && fake.Sent.Count == before, "no launch without the player's yes");
+            Program.Run(session.RecordLaunch("build-1", "not-hex", 900, true, r));
+            Check(r.ErrorKey == "bad_request" && fake.Sent.Count == before, "an install id is needed");
+            BlaziumPlayerSession nobody = new BlaziumPlayerSession(fake, Game, new BlaziumMemorySessionStore());
+            Program.Run(nobody.RecordLaunch("build-1", install, 900, true, r));
+            Check(r.ErrorKey == "not_logged_on" && fake.Sent.Count == before, "no launch for a player who is not signed in");
+
+            Program.Run(session.RecordLaunch("build-1", install, 900, true, r));
+            BlaziumSapiRequest sent = fake.Sent[fake.Sent.Count - 1];
+            Check(r.Success && sent.Url == "https://api.blazium.online/api/v1/public/events", "launch sent: " + r.Message);
+            Check(sent.Headers["Authorization"].StartsWith("Bearer scoped-events-") && sent.Headers["X-App-Id"] == Game && sent.Headers["X-Build-Id"] == "build-1", "with an events token, never the session");
+            using (System.Text.Json.JsonDocument body = System.Text.Json.JsonDocument.Parse(sent.Body))
+            {
+                System.Text.Json.JsonElement ev = body.RootElement.GetProperty("events")[0];
+                Check(ev.GetProperty("event").GetString() == "boot_ok" && ev.GetProperty("ms").GetInt32() == 900 && !ev.GetProperty("anonymous").GetBoolean()
+                    && ev.GetProperty("install_id").GetString() == install && ev.GetProperty("client_time").GetInt64() == fake.Now, "launch event " + sent.Body);
+                Check(body.RootElement.GetProperty("sent_at").GetInt64() == fake.Now, "the launch says when it is sent");
+            }
+            string record = Environment.GetEnvironmentVariable("BLAZIUM_RECORD");
+            if (!string.IsNullOrEmpty(record))
+            {
+                System.IO.File.WriteAllText(record, "{\"path\":\"/api/v1/public/events\",\"headers\":" + System.Text.Json.JsonSerializer.Serialize(sent.Headers) + ",\"body\":" + sent.Body + "}");
+            }
+
+            BlaziumTestMode.Enabled = true;
+            Program.Run(session.RecordLaunch("build-1", install, 900, true, r));
+            BlaziumTestMode.Enabled = false;
+            sent = fake.Sent[fake.Sent.Count - 1];
+            Check(!sent.Headers.ContainsKey("Authorization") && sent.Body.Contains("\"editor_test\":true"), "a test in the editor never counts");
+
+            // Signing out while the token is on its way sends nothing and leaves no old answer.
+            session.Forget();
+            before = fake.Count("/public/events");
+            Pump leaving = new Pump(session.RecordLaunch("build-1", install, 900, true, r));
+            Check(leaving.StepUntil(delegate { return fake.Log[fake.Log.Count - 1].EndsWith("/tokens"); }), "the token was asked for");
+            Program.Run(session.Logout());
+            leaving.StepUntil(delegate { return leaving.Done; });
+            Check(r.ErrorKey == "not_logged_on" && r.Body.Length == 0 && fake.Count("/public/events") == before, "no launch after sign-out: " + r.ErrorKey);
+        }
+
         public static void Run()
         {
+            RecordsLaunches();
             long now = 1700000000;
             FakeService fake = new FakeService();
             fake.Now = now;

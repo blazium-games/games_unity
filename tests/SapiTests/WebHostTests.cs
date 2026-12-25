@@ -368,10 +368,59 @@ namespace Blazium.Games.Tests
             Program.Check(host.CallParams[host.CallParams.Count - 1] != first, "a new run has new ids");
 
             BlaziumWebHost.Reset();
-            Program.Check(BlaziumUser.RecordEvent("level_complete", "{\"score\":1}").Contains("NOT_SUPPORTED"), "desktop refuses fields instead of dropping them");
+            Program.Check(BlaziumUser.RecordEvent("level_complete", "{\"score\":1}").Contains("NOT_SUPPORTED"), "uninitialized desktop refuses fields instead of dropping them");
             object device = typeof(BlaziumUser).GetMethod("RecordStandardEvents").GetParameters()[1].DefaultValue;
             Program.Check((string)device == string.Empty, "no default device id");
             BlaziumWebHost.Install(host);
+            host.Calls.Clear();
+            host.CallParams.Clear();
+
+            // The page asks for consent only for its own analytics calls, not for player.event.
+            BlaziumAnalytics.TrackEvent("boss", "{\"phase\":2}");
+            sent = Sent(host, "analytics.track");
+            Program.Check(sent.GetProperty("name").GetString() == "boss" && sent.GetProperty("fields").GetProperty("phase").GetInt32() == 2, "track event");
+            BlaziumAnalytics.LevelComplete("w1-3", "{\"score\":120,\"seconds\":48}");
+            sent = Sent(host, "analytics.track");
+            Program.Check(sent.GetProperty("name").GetString() == "level_complete", "typed level_complete event");
+            Program.Check(sent.GetProperty("fields").GetProperty("level").GetString() == "w1-3", "typed level field");
+            Program.Check(sent.GetProperty("fields").GetProperty("score").GetInt32() == 120, "typed extra score field");
+
+            BlaziumAnalytics.Purchase("USD", 499, "starter_pack", "{\"store\":\"blazium\"}");
+            sent = Sent(host, "analytics.track");
+            Program.Check(sent.GetProperty("name").GetString() == "purchase", "typed purchase event");
+            Program.Check(sent.GetProperty("fields").GetProperty("amount").GetInt64() == 499, "purchase amount in cents");
+
+            BlaziumAnalytics.Screen("inventory");
+            sent = Sent(host, "analytics.track");
+            Program.Check(sent.GetProperty("name").GetString() == "ui_action", "screen maps to ui_action");
+            Program.Check(sent.GetProperty("fields").GetProperty("screen").GetString() == "inventory", "screen field");
+
+            // The page reads only "analytics"; without it a yes counts as a refusal.
+            BlaziumAnalytics.SetConsent(true, true, true, true);
+            Program.Check(Sent(host, "analytics.setConsent").GetProperty("analytics").GetBoolean(), "consent given");
+            BlaziumAnalytics.SetConsent(true, true, true, false);
+            Program.Check(!Sent(host, "analytics.setConsent").GetProperty("analytics").GetBoolean(), "usage refused");
+            BlaziumAnalytics.SetConsent("false");
+            Program.Check(!Sent(host, "analytics.setConsent").GetProperty("analytics").GetBoolean(), "everything refused");
+            BlaziumAnalytics.SetConsent(true, false, true, true);
+            calls = host.Calls.Count;
+            Program.Check(BlaziumAnalytics.ErrorEvent("error", "x").Contains("consent_required"), "error events refused");
+            Program.Check(BlaziumAnalytics.SetConsent("{\"usage\":1}").Contains("BAD_REQUEST"), "a choice is a boolean");
+            Program.Check(BlaziumAnalytics.SetConsent("yes").Contains("BAD_REQUEST"), "choices are an object");
+            Program.Check(BlaziumAnalytics.LevelStart("w1", "[1]").Contains("BAD_REQUEST"), "refused typed fields");
+            Program.Check(host.Calls.Count == calls, "refused calls do not reach the page");
+            BlaziumAnalytics.SetConsent("true");
+            BlaziumAnalytics.ErrorEvent("error", "x");
+            Program.Check(Sent(host, "analytics.track").GetProperty("name").GetString() == "error_event", "error events allowed");
+
+            BlaziumAnalytics.SetGlobalFields("{\"mode\":\"coop\"}");
+            Program.Check(Sent(host, "analytics.setGlobalFields").GetProperty("fields").GetProperty("mode").GetString() == "coop", "global fields");
+            BlaziumAnalytics.SetGlobalFields("");
+            Program.Check(Sent(host, "analytics.setGlobalFields").GetProperty("clear").GetBoolean(), "global fields removed");
+            BlaziumAnalytics.SetPlayerGroup("experiment", "variant_a");
+            Program.Check(Sent(host, "analytics.setPlayerGroup").GetProperty("group").GetString() == "variant_a", "player group value");
+            BlaziumAnalytics.FlushEvents();
+            Saw(host, "analytics.flush", "flush events");
             host.Calls.Clear();
             host.CallParams.Clear();
         }

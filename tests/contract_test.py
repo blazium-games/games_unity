@@ -3,7 +3,7 @@ import hashlib
 import re
 import sys
 
-# Keep this list aligned with games_sdk/public/blazium/blazium_api_flat.h (sdk-v2.3.10).
+# Keep this list aligned with games_sdk/public/blazium/blazium_api_flat.h (sdk-v2.4.3).
 SYMBOLS = [
     "BlaziumAPI_InitFlat",
     "BlaziumAPI_Shutdown",
@@ -61,14 +61,34 @@ SYMBOLS = [
     "BlaziumGameServer_SetStat",
     "BlaziumGameServer_RecordEvent",
     "BlaziumAPI_ServerProgressRead",
+    "BlaziumAPI_TrackEvent",
+    "BlaziumAPI_LevelStart",
+    "BlaziumAPI_LevelComplete",
+    "BlaziumAPI_LevelFail",
+    "BlaziumAPI_CurrencyEarned",
+    "BlaziumAPI_CurrencySpent",
+    "BlaziumAPI_ItemAcquired",
+    "BlaziumAPI_ItemUsed",
+    "BlaziumAPI_Purchase",
+    "BlaziumAPI_AdEvent",
+    "BlaziumAPI_ErrorEvent",
+    "BlaziumAPI_Screen",
+    "BlaziumAPI_SetGlobalFields",
+    "BlaziumAPI_SetPlayerGroup",
+    "BlaziumAPI_StartSession",
+    "BlaziumAPI_EndSession",
+    "BlaziumAPI_SetConsent",
+    "BlaziumAPI_FlushEvents",
+    "BlaziumAPI_ResetInstallId",
+    "BlaziumAPI_DeleteMyData",
 ]
 
-# The player library from the sdk-v2.3.10 release of games_sdk. Copy new files from a release after
+# The player library from the sdk-v2.4.3 release of games_sdk. Copy new files from a release after
 # checking its SHA256SUMS.txt, and update these hashes and the version in README.md.
 LIBRARY = {
-    "Plugins/x86_64/blazium_api64.dll": "45a0e8e9d5c2509e284eb587d042a37be440f71f870425ec93c83284f8ed8b0c",
-    "Plugins/x86_64/blazium_api64.lib": "d77276ec090ed7d7457a529203644107a913b7e1c6c18cb61180fbb4bf27797e",
-    "Plugins/x86_64/libblazium_api.so": "2a94bc5867283ca258db669f9535c10a2e6e04b126d80ed3a4fe7da1c18c1a9c",
+    "Plugins/x86_64/blazium_api64.dll": "34524cf7145e62f7aa56bf739b5055ca40045d4a5f6a42e1c733ed2abfe1c382",
+    "Plugins/x86_64/blazium_api64.lib": "eb83eb117b7af9e617211f2a164ebb6fc4b91a510fe90b6efc6bffd76dff76e4",
+    "Plugins/x86_64/libblazium_api.so": "32a38909a420c301b93f88741b09b6e3c07bb713de6189589258bfaf093277fa",
 }
 for file, want in LIBRARY.items():
     data = Path(file).read_bytes()

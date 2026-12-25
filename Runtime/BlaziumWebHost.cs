@@ -447,9 +447,14 @@ namespace Blazium.Games
             return string.IsNullOrEmpty(fieldsJson) || fieldsJson.Trim().Length == 0;
         }
 
+        internal static string BadRequest(string message)
+        {
+            return Fail("BAD_REQUEST", message);
+        }
+
         internal static string FieldsUnsupported()
         {
-            return Fail("NOT_SUPPORTED", "event fields are not available in the desktop library");
+            return Fail("NOT_SUPPORTED", "the desktop library is older than SDK 2.4.0 or Blazium is not initialized");
         }
 
         private static string NewId()
@@ -458,7 +463,7 @@ namespace Blazium.Games
         }
 
         // One object and nothing after it. The page parses the JSON itself.
-        private static bool IsObject(string json)
+        internal static bool IsObject(string json)
         {
             if (json.Length == 0 || json[0] != '{')
             {
@@ -682,7 +687,7 @@ namespace Blazium.Games
             return DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         }
 
-        private static string Fail(string code, string message)
+        internal static string Fail(string code, string message)
         {
             return "{\"ok\":false,\"code\":\"" + Esc(code) + "\",\"error\":\"" + Esc(message) + "\"}";
         }

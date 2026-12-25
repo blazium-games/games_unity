@@ -4,7 +4,7 @@ Unity package for [Blazium Games](https://blazium.games), a game publishing plat
 
 ## Install
 
-Download `com.blazium.games-<version>.tgz` from [Releases](https://github.com/blazium-games/games_unity/releases) and use Package Manager (**Add package from tarball**). The package includes `blazium_api64.dll`, `blazium_api64.lib`, and `libblazium_api.so` from the [sdk-v2.3.10](https://github.com/blazium-games/games_sdk/releases/tag/sdk-v2.3.10) redistributables, under `Plugins/x86_64`. The libraries have their own terms, the [SDK agreement](https://github.com/blazium-games/games_sdk/blob/main/SDK_AGREEMENT.txt). Put `game.blaze` beside the built player. Add one `BlaziumTick`. Do not also call `RunCallbacks` every frame, and do not call `BlaziumApi.Init` and `BlaziumGameServer.Init` in the same process. macOS has no player library. On Linux the library supports x86-64 systems with glibc 2.28 and the libstdc++ of GCC 8, or newer. Debian 10, Ubuntu 20.04 and RHEL 8 are the oldest that have both.
+Download `com.blazium.games-<version>.tgz` from [Releases](https://github.com/blazium-games/games_unity/releases) and use Package Manager (**Add package from tarball**). The package includes `blazium_api64.dll`, `blazium_api64.lib`, and `libblazium_api.so` from the [sdk-v2.4.3](https://github.com/blazium-games/games_sdk/releases/tag/sdk-v2.4.3) redistributables, under `Plugins/x86_64`. The libraries have their own terms, the [SDK agreement](https://github.com/blazium-games/games_sdk/blob/main/SDK_AGREEMENT.txt). Put `game.blaze` beside the built player. Add one `BlaziumTick`. Do not also call `RunCallbacks` every frame, and do not call `BlaziumApi.Init` and `BlaziumGameServer.Init` in the same process. macOS has no player library. On Linux the library supports x86-64 systems with glibc 2.28 and the libstdc++ of GCC 8, or newer. Debian 10, Ubuntu 20.04 and RHEL 8 are the oldest that have both.
 
 The public `ReportBug` method sends the in-game report. An empty build id and an empty screenshot path omit those parts. A screenshot must be a PNG, JPEG or WebP of up to 32 MiB, or 2 MiB in the browser, where it is sent to the play page. If it cannot be read or sent, the report goes without it and the returned JSON has `screenshot_missing` with the reason. The launcher also checks that the path belongs to the game.
 
@@ -29,11 +29,37 @@ Pass `anonymous: true` for logic marked `auth = anonymous`. A WebGL build asks t
 BlaziumUser.RecordEvent("level_complete", "{\"score\":1200}");
 ```
 
-Register the event name for the game first. The second argument is optional: a JSON object of at most 4 KiB. The desktop library cannot send fields yet, so there a call with fields returns `NOT_SUPPORTED` and nothing is sent.
+Register the event name for the game first. The second argument is optional: a JSON object of at most 4 KiB. On desktop, fields need the library of SDK 2.4.0 or newer. An older one returns `NOT_SUPPORTED` and nothing is sent.
 
-`RecordStandardEvents(buildId)` records `session_start`. In a WebGL build it is sent without a player or device id, `buildId` must be the build the page is running, and a repeated call in one run counts once. On desktop, pass your own random id for the install as `deviceUid`. Without one, all players share one id.
+`RecordStandardEvents(buildId)` records `session_start`. In a WebGL build it is sent without a player or device id, `buildId` must be the build the page is running, and a repeated call in one run counts once. On desktop, leave `deviceUid` empty: the library of SDK 2.4.0 makes its own random install id after the player agreed. With an older library all players then share one id.
+
+### Test mode
+
+Test mode is on in the Unity editor. An event is sent at once, marked as a test so it never counts as a player, and the Console shows what the service said:
+
+```csharp
+BlaziumTestMode.GameUid = "<game_uid>";
+BlaziumTestMode.BuildId = "<build_id>";     // any registered build of the game
+BlaziumUser.RecordEvent("level_complete", "{\"scroe\":1200}");
+// [Blazium test] level_complete: accepted, but level_complete has no field scroe. Did you mean score?
+```
+
+No launcher, sign-in or library is needed. While the two ids are missing, events go the normal way and the Console says so once. `BlaziumTestMode.Enabled = false` turns it off. Set `BlaziumTestMode.Log` to receive the lines yourself. Players' builds never use it unless you set `Enabled`.
 
 In a WebGL build these two calls return `TIMEOUT`, because the page answers later. See below. Do not send an event again because of that.
+
+### Analytics and consent
+
+```csharp
+BlaziumAnalytics.SetConsent(crashes: true, errors: true, performance: true, usage: true);
+BlaziumAnalytics.LevelComplete("w1-3", "{\"score\":120}");
+```
+
+`BlaziumAnalytics` has typed calls for levels, currencies, items, purchases, ads, errors and screens. On desktop it needs the library of SDK 2.4.0 or newer; an older one returns `NOT_SUPPORTED`.
+
+With that library, set `"require_consent": true` in `game.blaze` (an older library refuses the file with this key), so that nothing is stored or sent before the player chose. Without it, events are sent until the player refuses. A refusal deletes the events that were not sent yet.
+
+In a WebGL build the page has one choice, `usage`, and one player group. Call `SetConsent` at each start there, because a refusal of error events is kept only for the run.
 
 ## Answers in a WebGL build
 
@@ -64,6 +90,20 @@ var sapi = BlaziumUnitySignIn.CreateSapi(session);          // BlaziumSapi that 
 In a WebGL build `SignIn` opens the page's own sign-in, so there is no link or code to show. The state stays `Waiting` until the player is done, for at most 31 minutes. The page does not say when the player closes its sign-in, so offer a button that calls `session.Cancel()`.
 
 The session is never written to `PlayerPrefs` as plain text (`PlayerPrefs` is **not encrypted**). The default store seals it with Windows DPAPI on Windows and keeps it in memory only on other platforms, so the player signs in again on the next run. On a phone or console pass `new BlaziumPlayerPrefsStore(gameUid, protector)` with an `IBlaziumSecretProtector` over the Keystore or the Keychain, or implement `IBlaziumSessionStore` over protected save data. A plain-text session left by 2.2.0 is erased the first time the store is used. The `Player sign-in` sample (Package Manager, Samples) shows the full flow. The runtime is netstandard2.0; the logic is covered by `tests/SapiTests` (run with `dotnet run`), the Unity-only parts compile only inside Unity and were not run in an editor here. When a native library is present `BlaziumSapi` still prefers it, so a game that runs both in and out of the launcher needs no change.
+
+### Launches that count for the store
+
+The [launch health](https://docs.blazium.games/docs/crash-reporting#launches-that-count-for-the-store) on a store page counts signed-in players only. Record the launch once per run, when your first screen is up:
+
+```csharp
+var result = new BlaziumSapiResult();
+yield return session.RecordLaunch("<build_id>", installId, (int)(Time.realtimeSinceStartup * 1000), playerAgreed, result);
+```
+
+- `playerAgreed` is the player's own yes to analytics. Nothing is sent when it is `false` or when nobody is signed in.
+- `installId` is a random id that you keep on the device, such as `Guid.NewGuid().ToString("N")` saved in `PlayerPrefs`. Delete it when the player withdraws the yes.
+- The launch counts when `result.Body` says `"verified":true`. The player must hold the game, have a confirmed account and not work on it.
+- In the editor with test mode on, it is sent as a test and never counts. A WebGL build answers `NOT_SUPPORTED`.
 
 ## Platform
 
