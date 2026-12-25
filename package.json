@@ -1,6 +1,6 @@
 {
   "name": "com.blazium.games",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "displayName": "Blazium Games",
   "description": "Thin bindings over the Blazium Games C API. Init, callbacks, user, lobbies, Steam, bugs, scoped tokens for the Scripted API, launcher-less player sign-in (no native library), ownership, progress, presence, patch notices, items, and dedicated server.",
   "license": "MIT",
@@ -10,6 +10,11 @@
     "name": "Blazium"
   },
   "samples": [
+    {
+      "displayName": "Analytics",
+      "description": "Ask the player for consent, run a session and send level events, on every platform.",
+      "path": "Samples~/Analytics"
+    },
     {
       "displayName": "Client",
       "description": "Init, read the logged-on user, and shut down.",

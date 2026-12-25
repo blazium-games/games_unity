@@ -9,6 +9,7 @@ namespace Blazium.Games
         {
             BlaziumApi.RunCallbacks();
             BlaziumGameServer.RunCallbacks();
+            BlaziumAnalytics.Tick();
         }
     }
 }

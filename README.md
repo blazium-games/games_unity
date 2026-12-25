@@ -59,6 +59,22 @@ BlaziumAnalytics.LevelComplete("w1-3", "{\"score\":120}");
 
 With that library, set `"require_consent": true` in `game.blaze` (an older library refuses the file with this key), so that nothing is stored or sent before the player chose. Without it, events are sent until the player refuses. A refusal deletes the events that were not sent yet.
 
+#### Sessions
+
+Put **Blazium > Analytics Session** on one object of the first scene and enter the game uid and the id of this build. It starts the session, sends what waits when the player leaves the app, starts a new session after 30 minutes away, and ends the session on quit. In a browser the page does this. The **Analytics** sample asks the player once and sends a level.
+
+#### Android, iOS, tvOS and macOS
+
+There is no Blazium library for these platforms. From 2.6.0 the package sends the events itself:
+
+- It needs the game uid and the build id, from **Analytics Session** or `BlaziumAnalytics.Configure(gameUid, buildId)`. Until then each call answers `NOT_CONFIGURED`.
+- Nothing is stored or sent before `BlaziumAnalytics.SetConsent`. Turn **Require Consent** off only when you do not have to ask.
+- Events wait in `Application.persistentDataPath`, at most 5 MiB and 7 days, and go again after a failed request. Keep an Analytics Session or a `BlaziumTick` in the scene, or nothing is sent on time.
+- An event names the app version, platform, processor type, system version, Unity version and language. It has a random id of this installation, and no serial number or advertising id.
+- `BlaziumAnalytics.DeleteMyData()` deletes everything on the device at once and asks the service to delete its part, again at the next start when it cannot be reached.
+
+Sign-in, lobbies, bug reports and `BlaziumUser.RecordEvent` still need the library or `BlaziumUnitySignIn`.
+
 In a WebGL build the page has one choice, `usage`, and one player group. Call `SetConsent` at each start there, because a refusal of error events is kept only for the run.
 
 ## Answers in a WebGL build

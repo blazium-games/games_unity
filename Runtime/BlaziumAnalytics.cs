@@ -10,6 +10,102 @@ namespace Blazium.Games
     {
         private static bool webErrorsRefused;
         private static bool testSession;
+        private static BlaziumEventSender sender;
+        private static bool sessionWanted;
+
+        // Android, iOS, tvOS and macOS have no Blazium library. There this package sends the events itself,
+        // after Configure and the player's choice.
+#if (UNITY_ANDROID || UNITY_IOS || UNITY_TVOS || UNITY_STANDALONE_OSX) && !UNITY_EDITOR
+        internal static bool WithoutLibrary = true;
+#else
+        internal static bool WithoutLibrary = false;
+#endif
+
+        // The game and the build of these events. Needed on Android, iOS, tvOS and macOS, and in the editor for test mode.
+        // Windows and Linux read game.blaze and a browser game gets both from the page.
+        // With requireConsent nothing is stored or sent before SetConsent. It counts only where the library is missing;
+        // on Windows and Linux use require_consent in game.blaze.
+        public static string Configure(string gameUid, string buildId, bool requireConsent = true)
+        {
+            string game = (gameUid ?? string.Empty).Trim();
+            string build = (buildId ?? string.Empty).Trim();
+            if (game.Length == 0 || build.Length == 0)
+            {
+                return BlaziumWebHost.BadRequest("the game uid and the build id are needed");
+            }
+            if (string.IsNullOrEmpty(BlaziumTestMode.GameUid))
+            {
+                BlaziumTestMode.GameUid = game;
+            }
+            if (string.IsNullOrEmpty(BlaziumTestMode.BuildId))
+            {
+                BlaziumTestMode.BuildId = build;
+            }
+#if UNITY_2021_3_OR_NEWER
+            if (WithoutLibrary && sender == null)
+            {
+                sender = new BlaziumEventSender(game, build, UnityEngine.Application.persistentDataPath, requireConsent, UnityEngine.Debug.isDebugBuild,
+                    BlaziumPlayerSession.DefaultApiBase, new BlaziumUnityTransport(), BlaziumUnityDevice.Fields(), UnityEngine.Debug.LogWarning);
+            }
+#endif
+            return "{\"ok\":true}";
+        }
+
+        internal static void Use(BlaziumEventSender events)
+        {
+            sender = events;
+            WithoutLibrary = events != null;
+            sessionWanted = false;
+        }
+
+        // BlaziumTick calls it each frame.
+        internal static void Tick()
+        {
+            if (sender != null)
+            {
+                sender.Tick();
+            }
+        }
+
+        // The app goes to the background or comes back. Browser games do this in the page.
+        internal static void Paused(bool paused)
+        {
+            if (sender == null)
+            {
+                if (paused && !Web && !WithoutLibrary && !BlaziumTestMode.Enabled)
+                {
+                    BlaziumNative.FlushEvents();
+                }
+            }
+            else if (paused)
+            {
+                sender.Pause();
+            }
+            else
+            {
+                sender.Resume();
+            }
+        }
+
+        // Null when the library has to take the event.
+        private static string Record(string name, string fieldsJson)
+        {
+            if (Web)
+            {
+                return WebTrack(name, fieldsJson);
+            }
+            string tested = BlaziumTestMode.Record(name, fieldsJson);
+            if (tested != null || !WithoutLibrary)
+            {
+                return tested;
+            }
+            return sender == null ? NotConfigured() : sender.Record(name, fieldsJson);
+        }
+
+        private static string NotConfigured()
+        {
+            return BlaziumWebHost.Fail("NOT_CONFIGURED", "call BlaziumAnalytics.Configure with the game uid and the build id first");
+        }
 
         private static bool Web
         {
@@ -25,67 +121,71 @@ namespace Blazium.Games
 
         public static string TrackEvent(string name, string fieldsJson = "")
         {
-            return Web ? WebTrack(name, fieldsJson) : BlaziumTestMode.Record(name, fieldsJson) ?? BlaziumNative.TrackEvent(name, fieldsJson);
+            return Record(name, fieldsJson) ?? BlaziumNative.TrackEvent(name, fieldsJson);
         }
 
         public static string LevelStart(string level, string fieldsJson = "")
         {
-            return Web ? WebTrack("level_start", Merge("\"level\":" + S(level), fieldsJson)) : BlaziumTestMode.Record("level_start", Merge("\"level\":" + S(level), fieldsJson)) ?? BlaziumNative.LevelStart(level, fieldsJson);
+            return Record("level_start", Merge("\"level\":" + S(level), fieldsJson)) ?? BlaziumNative.LevelStart(level, fieldsJson);
         }
 
         public static string LevelComplete(string level, string fieldsJson = "")
         {
-            return Web ? WebTrack("level_complete", Merge("\"level\":" + S(level), fieldsJson)) : BlaziumTestMode.Record("level_complete", Merge("\"level\":" + S(level), fieldsJson)) ?? BlaziumNative.LevelComplete(level, fieldsJson);
+            return Record("level_complete", Merge("\"level\":" + S(level), fieldsJson)) ?? BlaziumNative.LevelComplete(level, fieldsJson);
         }
 
         public static string LevelFail(string level, string fieldsJson = "")
         {
-            return Web ? WebTrack("level_fail", Merge("\"level\":" + S(level), fieldsJson)) : BlaziumTestMode.Record("level_fail", Merge("\"level\":" + S(level), fieldsJson)) ?? BlaziumNative.LevelFail(level, fieldsJson);
+            return Record("level_fail", Merge("\"level\":" + S(level), fieldsJson)) ?? BlaziumNative.LevelFail(level, fieldsJson);
         }
 
         public static string CurrencyEarned(string currency, double amount, string fieldsJson = "")
         {
-            return Web ? WebTrack("currency_earned", Merge("\"currency\":" + S(currency) + ",\"amount\":" + amount.ToString("R", CultureInfo.InvariantCulture), fieldsJson)) : BlaziumTestMode.Record("currency_earned", Merge("\"currency\":" + S(currency) + ",\"amount\":" + amount.ToString("R", CultureInfo.InvariantCulture), fieldsJson)) ?? BlaziumNative.CurrencyEarned(currency, amount, fieldsJson);
+            return Record("currency_earned", Merge("\"currency\":" + S(currency) + ",\"amount\":" + amount.ToString("R", CultureInfo.InvariantCulture), fieldsJson)) ?? BlaziumNative.CurrencyEarned(currency, amount, fieldsJson);
         }
 
         public static string CurrencySpent(string currency, double amount, string fieldsJson = "")
         {
-            return Web ? WebTrack("currency_spent", Merge("\"currency\":" + S(currency) + ",\"amount\":" + amount.ToString("R", CultureInfo.InvariantCulture), fieldsJson)) : BlaziumTestMode.Record("currency_spent", Merge("\"currency\":" + S(currency) + ",\"amount\":" + amount.ToString("R", CultureInfo.InvariantCulture), fieldsJson)) ?? BlaziumNative.CurrencySpent(currency, amount, fieldsJson);
+            return Record("currency_spent", Merge("\"currency\":" + S(currency) + ",\"amount\":" + amount.ToString("R", CultureInfo.InvariantCulture), fieldsJson)) ?? BlaziumNative.CurrencySpent(currency, amount, fieldsJson);
         }
 
         public static string ItemAcquired(string itemId, string fieldsJson = "")
         {
-            return Web ? WebTrack("item_acquired", Merge("\"item_id\":" + S(itemId), fieldsJson)) : BlaziumTestMode.Record("item_acquired", Merge("\"item_id\":" + S(itemId), fieldsJson)) ?? BlaziumNative.ItemAcquired(itemId, fieldsJson);
+            return Record("item_acquired", Merge("\"item_id\":" + S(itemId), fieldsJson)) ?? BlaziumNative.ItemAcquired(itemId, fieldsJson);
         }
 
         public static string ItemUsed(string itemId, string fieldsJson = "")
         {
-            return Web ? WebTrack("item_used", Merge("\"item_id\":" + S(itemId), fieldsJson)) : BlaziumTestMode.Record("item_used", Merge("\"item_id\":" + S(itemId), fieldsJson)) ?? BlaziumNative.ItemUsed(itemId, fieldsJson);
+            return Record("item_used", Merge("\"item_id\":" + S(itemId), fieldsJson)) ?? BlaziumNative.ItemUsed(itemId, fieldsJson);
         }
 
         public static string Purchase(string currency, long amountCents, string itemId, string fieldsJson = "")
         {
-            return Web ? WebTrack("purchase", Merge("\"currency\":" + S(currency) + ",\"amount\":" + amountCents.ToString(CultureInfo.InvariantCulture) + ",\"item_id\":" + S(itemId), fieldsJson)) : BlaziumTestMode.Record("purchase", Merge("\"currency\":" + S(currency) + ",\"amount\":" + amountCents.ToString(CultureInfo.InvariantCulture) + ",\"item_id\":" + S(itemId), fieldsJson)) ?? BlaziumNative.Purchase(currency, amountCents, itemId, fieldsJson);
+            return Record("purchase", Merge("\"currency\":" + S(currency) + ",\"amount\":" + amountCents.ToString(CultureInfo.InvariantCulture) + ",\"item_id\":" + S(itemId), fieldsJson)) ?? BlaziumNative.Purchase(currency, amountCents, itemId, fieldsJson);
         }
 
         public static string AdEvent(string action, string adType, string fieldsJson = "")
         {
-            return Web ? WebTrack("ad_event", Merge("\"action\":" + S(action) + ",\"ad_type\":" + S(adType), fieldsJson)) : BlaziumTestMode.Record("ad_event", Merge("\"action\":" + S(action) + ",\"ad_type\":" + S(adType), fieldsJson)) ?? BlaziumNative.AdEvent(action, adType, fieldsJson);
+            return Record("ad_event", Merge("\"action\":" + S(action) + ",\"ad_type\":" + S(adType), fieldsJson)) ?? BlaziumNative.AdEvent(action, adType, fieldsJson);
         }
 
         public static string ErrorEvent(string severity, string message, string fieldsJson = "")
         {
-            return Web ? WebTrack("error_event", Merge("\"severity\":" + S(severity) + ",\"message\":" + S(message), fieldsJson)) : BlaziumTestMode.Record("error_event", Merge("\"severity\":" + S(severity) + ",\"message\":" + S(message), fieldsJson)) ?? BlaziumNative.ErrorEvent(severity, message, fieldsJson);
+            return Record("error_event", Merge("\"severity\":" + S(severity) + ",\"message\":" + S(message), fieldsJson)) ?? BlaziumNative.ErrorEvent(severity, message, fieldsJson);
         }
 
         public static string Screen(string screenName, string fieldsJson = "")
         {
-            return Web ? WebTrack("ui_action", Merge("\"name\":\"screen_view\",\"screen\":" + S(screenName), fieldsJson)) : BlaziumTestMode.Record("ui_action", Merge("\"name\":\"screen_view\",\"screen\":" + S(screenName), fieldsJson)) ?? BlaziumNative.Screen(screenName, fieldsJson);
+            return Record("ui_action", Merge("\"name\":\"screen_view\",\"screen\":" + S(screenName), fieldsJson)) ?? BlaziumNative.Screen(screenName, fieldsJson);
         }
 
         // At most 3 fields that are added to every event. An empty object removes them.
         public static string SetGlobalFields(string fieldsJson)
         {
+            if (WithoutLibrary)
+            {
+                return sender == null ? NotConfigured() : sender.SetGlobalFields(fieldsJson);
+            }
             if (!Web)
             {
                 return BlaziumNative.SetGlobalFields(fieldsJson);
@@ -105,6 +205,10 @@ namespace Blazium.Games
         // The page knows one group per player, so there only the value is used.
         public static string SetPlayerGroup(string group, string value)
         {
+            if (WithoutLibrary)
+            {
+                return sender == null ? NotConfigured() : sender.SetPlayerGroup(group, value);
+            }
             return Web ? BlaziumWebHost.Player("analytics.setPlayerGroup", "{\"group\":" + S(value) + "}") : BlaziumNative.SetPlayerGroup(group, value);
         }
 
@@ -116,6 +220,11 @@ namespace Blazium.Games
             }
             string tested = BlaziumTestMode.Record("session_start", string.Empty);
             testSession = tested != null;
+            sessionWanted = tested == null; // without the player's choice it starts later, in SetConsent
+            if (tested == null && WithoutLibrary)
+            {
+                return sender == null ? NotConfigured() : sender.StartSession();
+            }
             return tested ?? BlaziumNative.StartSession();
         }
 
@@ -124,6 +233,11 @@ namespace Blazium.Games
             if (Web)
             {
                 return BlaziumWebHost.Player("analytics.endSession", "{}");
+            }
+            sessionWanted = false;
+            if (!testSession && WithoutLibrary)
+            {
+                return sender == null ? NotConfigured() : sender.EndSession();
             }
             // The library does not know a session that test mode started.
             return testSession ? "{\"ok\":true,\"data\":{\"test\":true}}" : BlaziumNative.EndSession();
@@ -137,9 +251,27 @@ namespace Blazium.Games
         // An object with any of crashes, errors, performance and usage. "false" refuses everything.
         public static string SetConsent(string choicesJson)
         {
+            if (WithoutLibrary)
+            {
+                if (sender == null)
+                {
+                    return NotConfigured();
+                }
+                string answer = sender.SetConsent(choicesJson);
+                if (sessionWanted)
+                {
+                    sender.StartSession();
+                }
+                return answer;
+            }
             if (!Web)
             {
-                return BlaziumNative.SetConsent(choicesJson);
+                string saved = BlaziumNative.SetConsent(choicesJson);
+                if (sessionWanted)
+                {
+                    BlaziumNative.StartSession();
+                }
+                return saved;
             }
             string choices = (choicesJson ?? string.Empty).Trim();
             string usage = choices;
@@ -169,16 +301,28 @@ namespace Blazium.Games
 
         public static string FlushEvents()
         {
+            if (WithoutLibrary)
+            {
+                return sender == null ? NotConfigured() : sender.Flush();
+            }
             return Web ? BlaziumWebHost.Player("analytics.flush", "{}") : BlaziumNative.FlushEvents();
         }
 
         public static string ResetInstallId()
         {
+            if (WithoutLibrary)
+            {
+                return sender == null ? NotConfigured() : sender.ResetInstallId();
+            }
             return Web ? BlaziumWebHost.Player("analytics.resetInstallId", "{}") : BlaziumNative.ResetInstallId();
         }
 
         public static string DeleteMyData()
         {
+            if (WithoutLibrary)
+            {
+                return sender == null ? NotConfigured() : sender.DeleteMyData();
+            }
             return Web ? BlaziumWebHost.Player("analytics.deleteMyData", "{}") : BlaziumNative.DeleteMyData();
         }
 

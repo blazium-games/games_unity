@@ -15,5 +15,6 @@
     <Compile Include="UnverifiedSessionTests.cs" />
     <Compile Include="WebHostTests.cs" />
     <Compile Include="TestModeTests.cs" />
+    <Compile Include="EventSenderTests.cs" />
   </ItemGroup>
 </Project>
