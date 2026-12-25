@@ -754,4 +754,32 @@ namespace Blazium.Games
         }
     }
 }
+#else
+namespace Blazium.Games
+{
+    // A browser build has no library. BlaziumAnalytics asks the page and never gets here.
+    internal static class BlaziumNative
+    {
+        internal static string TrackEvent(string name, string fieldsJson) { return BlaziumWebHost.Unsupported("TrackEvent"); }
+        internal static string LevelStart(string level, string fieldsJson) { return BlaziumWebHost.Unsupported("LevelStart"); }
+        internal static string LevelComplete(string level, string fieldsJson) { return BlaziumWebHost.Unsupported("LevelComplete"); }
+        internal static string LevelFail(string level, string fieldsJson) { return BlaziumWebHost.Unsupported("LevelFail"); }
+        internal static string CurrencyEarned(string currency, double amount, string fieldsJson) { return BlaziumWebHost.Unsupported("CurrencyEarned"); }
+        internal static string CurrencySpent(string currency, double amount, string fieldsJson) { return BlaziumWebHost.Unsupported("CurrencySpent"); }
+        internal static string ItemAcquired(string itemId, string fieldsJson) { return BlaziumWebHost.Unsupported("ItemAcquired"); }
+        internal static string ItemUsed(string itemId, string fieldsJson) { return BlaziumWebHost.Unsupported("ItemUsed"); }
+        internal static string Purchase(string currency, long amountCents, string itemId, string fieldsJson) { return BlaziumWebHost.Unsupported("Purchase"); }
+        internal static string AdEvent(string action, string adType, string fieldsJson) { return BlaziumWebHost.Unsupported("AdEvent"); }
+        internal static string ErrorEvent(string severity, string message, string fieldsJson) { return BlaziumWebHost.Unsupported("ErrorEvent"); }
+        internal static string Screen(string screenName, string fieldsJson) { return BlaziumWebHost.Unsupported("Screen"); }
+        internal static string SetGlobalFields(string fieldsJson) { return BlaziumWebHost.Unsupported("SetGlobalFields"); }
+        internal static string SetPlayerGroup(string group, string value) { return BlaziumWebHost.Unsupported("SetPlayerGroup"); }
+        internal static string StartSession() { return BlaziumWebHost.Unsupported("StartSession"); }
+        internal static string EndSession() { return BlaziumWebHost.Unsupported("EndSession"); }
+        internal static string SetConsent(string choicesJson) { return BlaziumWebHost.Unsupported("SetConsent"); }
+        internal static string FlushEvents() { return BlaziumWebHost.Unsupported("FlushEvents"); }
+        internal static string ResetInstallId() { return BlaziumWebHost.Unsupported("ResetInstallId"); }
+        internal static string DeleteMyData() { return BlaziumWebHost.Unsupported("DeleteMyData"); }
+    }
+}
 #endif

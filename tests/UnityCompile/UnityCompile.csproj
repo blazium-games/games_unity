@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles the parts that only Unity compiles, against small stand-ins for the Unity classes they use.
+       It finds typing mistakes. It does not replace a build in the Unity editor. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <UnityPlatform>UNITY_ANDROID</UnityPlatform>
+    <DefineConstants>$(DefineConstants);UNITY_5_3_OR_NEWER;UNITY_2021_3_OR_NEWER;$(UnityPlatform)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Runtime\*.cs" />
+    <Compile Include="..\..\Samples~\**\*.cs" />
+    <Compile Include="UnityStandIns.cs" />
+  </ItemGroup>
+</Project>

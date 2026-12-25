@@ -25,6 +25,12 @@ jobs:
         run: dotnet build BlaziumGames.csproj -c Release
       - name: Scripted API client tests
         run: dotnet run --project tests/SapiTests
+      - name: Compile for each Unity platform
+        run: |
+          for platform in UNITY_WEBGL UNITY_ANDROID UNITY_IOS UNITY_STANDALONE_OSX UNITY_STANDALONE_WIN UNITY_STANDALONE_LINUX UNITY_EDITOR; do
+            echo "$platform"
+            dotnet build tests/UnityCompile -p:UnityPlatform="$platform" --no-incremental -v quiet
+          done
       - name: No local paths or library source
         run: |
           python3 - <<'PY'

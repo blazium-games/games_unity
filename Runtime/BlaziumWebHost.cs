@@ -698,7 +698,12 @@ namespace Blazium.Games
             {
                 return string.Empty;
             }
-            return value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n");
+            value = value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n").Replace("\0", string.Empty);
+            for (char c = '\u0001'; c < ' '; c++)
+            {
+                value = value.Replace(c.ToString(), "\\u" + ((int)c).ToString("x4"));
+            }
+            return value;
         }
 
         private static string Digits(string value)

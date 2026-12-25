@@ -245,7 +245,7 @@ namespace Blazium.Games
             {
                 return BlaziumWebHost.RecordLaunch(buildId);
             }
-            return BlaziumTestMode.Record("session_start", string.Empty, buildId) ?? BlaziumNative.RecordStandardEvents(buildId, deviceUid);
+            return BlaziumTestMode.Record("session_start", string.Empty, buildId) ?? (BlaziumAnalytics.WithoutLibrary ? BlaziumAnalytics.StartSession() : BlaziumNative.RecordStandardEvents(buildId, deviceUid));
 #endif
         }
 

@@ -276,6 +276,8 @@ namespace Blazium.Games
             return "{\"ok\":true,\"state\":\"" + session.State.ToString().ToLowerInvariant() + "\",\"login_url\":\"" + BlaziumWebHost.Q(session.LoginUrl) + "\",\"user_code\":\"" + BlaziumWebHost.Q(session.UserCode) + "\",\"verification_url\":\"" + BlaziumWebHost.Q(session.VerificationUrl) + "\"}";
         }
 
+#endif
+
         internal static void Pump(IEnumerator routine)
         {
             if (routine == null)
@@ -291,11 +293,10 @@ namespace Blazium.Games
             BlaziumConnectRunner.Run(routine);
 #endif
         }
-#endif
     }
 }
 
-#if UNITY_2021_3_OR_NEWER && (!UNITY_WEBGL || UNITY_EDITOR)
+#if UNITY_2021_3_OR_NEWER
 namespace Blazium.Games
 {
     sealed class BlaziumConnectRunner : UnityEngine.MonoBehaviour

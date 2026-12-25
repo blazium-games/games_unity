@@ -97,7 +97,7 @@ namespace Blazium.Games.Tests
             return lines[lines.Count - 1];
         }
 
-        private static void Finish(IEnumerator routine)
+        internal static void Finish(IEnumerator routine)
         {
             while (routine.MoveNext())
             {

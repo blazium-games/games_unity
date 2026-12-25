@@ -55,7 +55,7 @@ jobs:
           set -euo pipefail
           rm -rf dist
           python3 - <<'PY'
-          import json, os, subprocess, tarfile
+          import json, os, re, subprocess, tarfile
           from pathlib import Path
 
           ver = os.environ["VER"]
@@ -87,6 +87,11 @@ jobs:
           package_path = stage / "package.json"
           package = json.loads(package_path.read_text(encoding="utf-8"))
           package["version"] = ver
+          sender_path = stage / "Runtime/BlaziumEventSender.cs"
+          sender, found = re.subn(r'SdkVersion = "[^"]*"', f'SdkVersion = "{ver}"', sender_path.read_text(encoding="utf-8"))
+          if found != 1:
+              raise SystemExit("SdkVersion not found")
+          sender_path.write_text(sender, encoding="utf-8")
           package_path.write_text(json.dumps(package, indent=2) + "\n", encoding="utf-8")
 
           archive = Path(f"dist/com.blazium.games-{ver}.tgz")
