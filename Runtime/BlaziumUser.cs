@@ -119,17 +119,25 @@ namespace Blazium.Games
 #endif
         }
 
+        // A screenshot that cannot be sent does not stop the report. The answer then has
+        // "screenshot_missing" with the reason.
         public static string ReportBug(string message, string clientVersion, string osName, string arch, string logText, string buildId = "", string screenshotPath = "")
         {
-            string json = "{\"message\":\"" + BlaziumWebHost.Q(message) + "\",\"client_version\":\"" + BlaziumWebHost.Q(clientVersion) + "\",\"os\":\"" + BlaziumWebHost.Q(osName) + "\",\"arch\":\"" + BlaziumWebHost.Q(arch) + "\",\"log\":\"" + BlaziumWebHost.Q(logText) + "\",\"build_id\":\"" + BlaziumWebHost.Q(buildId) + "\"}";
+            bool web = BlaziumWebHost.Active;
 #if UNITY_WEBGL && !UNITY_EDITOR
-            return BlaziumWebHost.Player("bugs.report", json);
+            web = true;
+#endif
+            string missing;
+            string picture = BlaziumScreenshot.Check(screenshotPath, web, out missing);
+            string json = "{\"message\":\"" + BlaziumWebHost.Q(message) + "\",\"client_version\":\"" + BlaziumWebHost.Q(clientVersion) + "\",\"os\":\"" + BlaziumWebHost.Q(osName) + "\",\"arch\":\"" + BlaziumWebHost.Q(arch) + "\",\"log\":\"" + BlaziumWebHost.Q(logText) + "\",\"build_id\":\"" + BlaziumWebHost.Q(buildId) + "\"" + (web && picture.Length > 0 ? ",\"screenshot\":\"" + picture + "\"" : string.Empty) + "}";
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return BlaziumScreenshot.Note(BlaziumWebHost.Player("bugs.report", json), missing);
 #else
-            if (BlaziumWebHost.Active)
+            if (web)
             {
-                return BlaziumWebHost.Player("bugs.report", json);
+                return BlaziumScreenshot.Note(BlaziumWebHost.Player("bugs.report", json), missing);
             }
-            return BlaziumNative.ReportBug(message, clientVersion, osName, arch, logText, buildId, screenshotPath);
+            return BlaziumScreenshot.Note(BlaziumNative.ReportBug(message, clientVersion, osName, arch, logText, buildId, picture), missing);
 #endif
         }
 

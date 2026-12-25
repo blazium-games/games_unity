@@ -272,6 +272,7 @@ namespace Blazium.Games.Tests
                 System.Text.Json.JsonElement ev = body.RootElement.GetProperty("events")[0];
                 Check(ev.GetProperty("event").GetString() == "boot_ok" && ev.GetProperty("ms").GetInt32() == 900 && !ev.GetProperty("anonymous").GetBoolean()
                     && ev.GetProperty("install_id").GetString() == install && ev.GetProperty("client_time").GetInt64() == fake.Now, "launch event " + sent.Body);
+                Check(body.RootElement.GetProperty("sent_at").GetInt64() == fake.Now, "the launch says when it is sent");
             }
             string record = Environment.GetEnvironmentVariable("BLAZIUM_RECORD");
             if (!string.IsNullOrEmpty(record))

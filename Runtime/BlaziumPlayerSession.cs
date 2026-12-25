@@ -561,8 +561,10 @@ namespace Blazium.Games
                     yield break;
                 }
             }
+            // With sent_at the service corrects client_time when the clock of this device is wrong.
             BlaziumSapiRequest request = Json("POST", ApiBase.TrimEnd('/') + "/public/events",
-                (BlaziumTestMode.Enabled ? "{\"editor_test\":true," : "{") + "\"partial\":true,\"events\":[{\"event\":\"boot_ok\",\"event_id\":\"" + Guid.NewGuid().ToString("N")
+                (BlaziumTestMode.Enabled ? "{\"editor_test\":true," : "{") + "\"sent_at\":" + Clock().ToString(System.Globalization.CultureInfo.InvariantCulture)
+                + ",\"partial\":true,\"events\":[{\"event\":\"boot_ok\",\"event_id\":\"" + Guid.NewGuid().ToString("N")
                 + "\",\"session_id\":\"" + Guid.NewGuid().ToString("N") + "\",\"client_time\":" + started + ",\"anonymous\":false,\"install_id\":\"" + installId
                 + "\",\"ms\":" + Math.Max(0, Math.Min(600000, bootMilliseconds)).ToString(System.Globalization.CultureInfo.InvariantCulture) + "}]}", token.Token);
             request.Headers["X-App-Id"] = GameUid;

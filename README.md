@@ -6,7 +6,7 @@ Unity package for [Blazium Games](https://blazium.games), a game publishing plat
 
 Download `com.blazium.games-<version>.tgz` from [Releases](https://github.com/blazium-games/games_unity/releases) and use Package Manager (**Add package from tarball**). The package includes `blazium_api64.dll`, `blazium_api64.lib`, and `libblazium_api.so` from the [sdk-v2.4.3](https://github.com/blazium-games/games_sdk/releases/tag/sdk-v2.4.3) redistributables, under `Plugins/x86_64`. The libraries have their own terms, the [SDK agreement](https://github.com/blazium-games/games_sdk/blob/main/SDK_AGREEMENT.txt). Put `game.blaze` beside the built player. Add one `BlaziumTick`. Do not also call `RunCallbacks` every frame, and do not call `BlaziumApi.Init` and `BlaziumGameServer.Init` in the same process. macOS has no player library. On Linux the library supports x86-64 systems with glibc 2.28 and the libstdc++ of GCC 8, or newer. Debian 10, Ubuntu 20.04 and RHEL 8 are the oldest that have both.
 
-The public `ReportBug` method sends the in-game report. An empty build id and an empty screenshot path omit those parts. The screenshot path check lives in the engine host.
+The public `ReportBug` method sends the in-game report. An empty build id and an empty screenshot path omit those parts. A screenshot must be a PNG, JPEG or WebP of up to 32 MiB, or 2 MiB in the browser, where it is sent to the play page. If it cannot be read or sent, the report goes without it and the returned JSON has `screenshot_missing` with the reason. The launcher also checks that the path belongs to the game.
 
 The long guide is [Engines](https://docs.blazium.games/docs/engines).
 

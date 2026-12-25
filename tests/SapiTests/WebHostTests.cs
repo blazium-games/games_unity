@@ -278,6 +278,16 @@ namespace Blazium.Games.Tests
             Program.Check(host.Calls[host.Calls.Count - 1] == "player.achievement", "achievement method");
             Program.Check(BlaziumUser.ReportBug("m", "1", "web", "wasm", "").Contains("\"ok\":true"), "bug");
             Program.Check(host.Calls[host.Calls.Count - 1] == "bugs.report", "bug method");
+            string shot = System.IO.Path.GetTempFileName();
+            System.IO.File.WriteAllBytes(shot, new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1 });
+            Program.Check(!BlaziumUser.ReportBug("m", "1", "web", "wasm", "", "", shot).Contains("screenshot_missing"), "bug with a picture");
+            Program.Check(host.CallParams[host.CallParams.Count - 1].Contains("\"screenshot\":\"data:image/png;base64,iVBORw0KGgoB\""), "the page gets the picture");
+            System.IO.File.WriteAllText(shot, "not a picture");
+            string noted = BlaziumUser.ReportBug("m", "1", "web", "wasm", "", "", shot);
+            Program.Check(noted.StartsWith("{\"screenshot_missing\":\"the file is not a PNG, JPEG or WebP\",") && noted.Contains("\"ok\":true"), "the game is told the picture was left out");
+            Program.Check(!host.CallParams[host.CallParams.Count - 1].Contains("screenshot"), "and the report is still sent");
+            System.IO.File.Delete(shot);
+            Program.Check(BlaziumUser.ReportBug("m", "1", "web", "wasm", "", "", shot).Contains("the file could not be read"), "a missing file is not silent");
             Program.Check(BlaziumUser.Ownership().Contains("\"ok\":true"), "ownership");
             Program.Check(BlaziumUser.Progress().Contains("\"ok\":true"), "progress");
             Program.Check(BlaziumUser.PatchNotices().Contains("\"ok\":true"), "patch notices");
