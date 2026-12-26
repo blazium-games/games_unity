@@ -75,6 +75,23 @@ There is no Blazium library for these platforms. From 2.6.0 the package sends th
 
 Sign-in, lobbies, bug reports and `BlaziumUser.RecordEvent` still need the library or `BlaziumUnitySignIn`.
 
+#### Exceptions
+
+`BlaziumErrors` reports C# exceptions that nothing in your game caught. They appear on the **Errors** page of the game, with type, text and stack. It is off until you turn it on:
+
+```csharp
+BlaziumAnalytics.Configure("<game_uid>", "<build_id>");
+BlaziumErrors.Enable();
+BlaziumAnalytics.SetConsent(crashes: false, errors: true, performance: false, usage: false);   // after you asked the player
+```
+
+- Nothing is kept or sent before the player accepts `errors`, so an exception before that is not reported. A refusal deletes what waits. On Windows and Linux call `SetConsent` at each start, because the package cannot read the choice that the library saved.
+- A report has no id of the player or device. A file outside your project is left out, but an exception's text goes along, so do not put personal data in it.
+- The same exception is counted and sent at most every 30 seconds, with up to 50 different ones at a time. What was not sent when the game closes is lost.
+- File and line are only there in builds that have them, such as development builds. Other builds send the names of the functions.
+- Keep an Analytics Session or a `BlaziumTick` in the scene, or nothing is sent.
+- It works on Windows, Linux, macOS, Android, iOS and tvOS. It does not work in the editor or in a browser game, and it does not catch native crashes.
+
 In a WebGL build the page has one choice, `usage`, and one player group. Call `SetConsent` at each start there, because a refusal of error events is kept only for the run.
 
 ## Answers in a WebGL build

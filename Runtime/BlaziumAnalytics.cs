@@ -65,11 +65,22 @@ namespace Blazium.Games
             {
                 sender.Tick();
             }
+            BlaziumErrors.Tick();
+        }
+
+        // The package keeps the choice only where it sends the events itself.
+        internal static bool SavedErrorsChoice
+        {
+            get { return sender != null && sender.ErrorsAccepted; }
         }
 
         // The app goes to the background or comes back. Browser games do this in the page.
         internal static void Paused(bool paused)
         {
+            if (paused)
+            {
+                BlaziumErrors.Tick(true);
+            }
             if (sender == null)
             {
                 if (paused && !Web && !WithoutLibrary && !BlaziumTestMode.Enabled)
@@ -251,6 +262,13 @@ namespace Blazium.Games
         // An object with any of crashes, errors, performance and usage. "false" refuses everything.
         public static string SetConsent(string choicesJson)
         {
+            string answer = Choose(choicesJson);
+            BlaziumErrors.Consent(choicesJson, answer);
+            return answer;
+        }
+
+        private static string Choose(string choicesJson)
+        {
             if (WithoutLibrary)
             {
                 if (sender == null)
@@ -319,6 +337,7 @@ namespace Blazium.Games
 
         public static string DeleteMyData()
         {
+            BlaziumErrors.Forget();
             if (WithoutLibrary)
             {
                 return sender == null ? NotConfigured() : sender.DeleteMyData();

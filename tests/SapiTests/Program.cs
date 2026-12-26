@@ -212,6 +212,7 @@ namespace Blazium.Games.Tests
             WebHostTests.Run();
             TestModeTests.Run();
             EventSenderTests.Run();
+            ErrorReportTests.Run();
 
             if (failures > 0)
             {

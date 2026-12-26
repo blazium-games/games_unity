@@ -104,6 +104,7 @@ namespace Blazium.Games
         internal string InstallId { get { return installId; } }
 
         private bool UsageAllowed { get { return usage && (decided || !requireConsent); } }
+        internal bool ErrorsAccepted { get { return errors && decided; } }
         private bool ErrorsAllowed { get { return errors && (decided || !requireConsent); } }
 
         internal string Record(string name, string fieldsJson)
@@ -1112,7 +1113,7 @@ namespace Blazium.Games
             return from > 0 ? Math.Max(0, Math.Min(86400, to - from)) : 0;
         }
 
-        private static string NewId()
+        internal static string NewId()
         {
             StringBuilder hex = new StringBuilder(32);
             foreach (byte b in Random(16))
