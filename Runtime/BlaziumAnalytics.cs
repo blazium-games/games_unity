@@ -66,6 +66,7 @@ namespace Blazium.Games
                 sender.Tick();
             }
             BlaziumErrors.Tick();
+            BlaziumMetrics.Tick();
         }
 
         // The package keeps the choice only where it sends the events itself.
@@ -74,12 +75,24 @@ namespace Blazium.Games
             get { return sender != null && sender.ErrorsAccepted; }
         }
 
+        internal static bool SavedPerformanceChoice
+        {
+            get { return sender != null && sender.PerformanceAccepted; }
+        }
+
+        // The random id of this installation. Empty without the player's yes to usage, and where the library keeps it.
+        internal static string InstallId
+        {
+            get { return sender == null ? string.Empty : sender.InstallId; }
+        }
+
         // The app goes to the background or comes back. Browser games do this in the page.
         internal static void Paused(bool paused)
         {
             if (paused)
             {
                 BlaziumErrors.Tick(true);
+                BlaziumMetrics.Paused();
             }
             if (sender == null)
             {
@@ -264,6 +277,7 @@ namespace Blazium.Games
         {
             string answer = Choose(choicesJson);
             BlaziumErrors.Consent(choicesJson, answer);
+            BlaziumMetrics.Consent(choicesJson, answer);
             return answer;
         }
 
@@ -338,6 +352,7 @@ namespace Blazium.Games
         public static string DeleteMyData()
         {
             BlaziumErrors.Forget();
+            BlaziumMetrics.Forget();
             if (WithoutLibrary)
             {
                 return sender == null ? NotConfigured() : sender.DeleteMyData();

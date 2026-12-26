@@ -213,6 +213,7 @@ namespace Blazium.Games.Tests
             TestModeTests.Run();
             EventSenderTests.Run();
             ErrorReportTests.Run();
+            MetricTests.Run();
 
             if (failures > 0)
             {
