@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Text.Json.Nodes;
 using Blazium.Games;
 
 namespace Blazium.Games.Tests
@@ -122,6 +123,25 @@ namespace Blazium.Games.Tests
                 + "{\"file\":\"res://Assets/Scripts/Player.cs\",\"line\":42,\"function\":\"Harbor.Player.Update\",\"language\":\"C#\"},"
                 + "{\"file\":\"res://Assets/Scripts/Game.cs\",\"line\":7,\"function\":\"Harbor.Game.Loop\",\"language\":\"C#\"}],\"count\":2,\"first_in_run\":true,\"time\":1798070400}]}";
             Check(sent.Body.EndsWith(rest, StringComparison.Ordinal), "body: " + sent.Body);
+            // The engine, the crash window and the service test against the same file.
+            // It is published at https://docs.blazium.games/schemas/report-format-v1.json
+            string folder = AppContext.BaseDirectory;
+            while (folder != null && !File.Exists(Path.Combine(folder, "tests", "report-format-v1.json")))
+            {
+                folder = Path.GetDirectoryName(folder);
+            }
+            Check(folder != null, "the shared report format is there");
+            JsonNode shared = null;
+            foreach (JsonNode report in JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "tests", "report-format-v1.json")))["reports"].AsArray())
+            {
+                if ((string)report["id"] == "unity_errors")
+                {
+                    shared = report["body"];
+                }
+            }
+            JsonNode body = JsonNode.Parse(sent.Body);
+            shared["id"] = (string)body["id"];
+            Check(JsonNode.DeepEquals(shared, body), "the shared report format");
             BlaziumErrors.Add("NullReferenceException: again", Stack);
             Later(10);
             Check(service.Sent.Count == 1, "at most one request in 30 seconds");

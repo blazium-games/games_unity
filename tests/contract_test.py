@@ -3,7 +3,7 @@ import hashlib
 import re
 import sys
 
-# Keep this list aligned with games_sdk/public/blazium/blazium_api_flat.h (sdk-v2.4.3).
+# Keep this list aligned with games_sdk/public/blazium/blazium_api_flat.h (sdk-v2.4.8).
 SYMBOLS = [
     "BlaziumAPI_InitFlat",
     "BlaziumAPI_Shutdown",
@@ -81,14 +81,16 @@ SYMBOLS = [
     "BlaziumAPI_FlushEvents",
     "BlaziumAPI_ResetInstallId",
     "BlaziumAPI_DeleteMyData",
+    "BlaziumAPI_FetchRemoteConfig",
+    "BlaziumAPI_RemoteConfig",
 ]
 
-# The player library from the sdk-v2.4.3 release of games_sdk. Copy new files from a release after
+# The player library from the sdk-v2.4.8 release of games_sdk. Copy new files from a release after
 # checking its SHA256SUMS.txt, and update these hashes and the version in README.md.
 LIBRARY = {
-    "Plugins/x86_64/blazium_api64.dll": "34524cf7145e62f7aa56bf739b5055ca40045d4a5f6a42e1c733ed2abfe1c382",
-    "Plugins/x86_64/blazium_api64.lib": "eb83eb117b7af9e617211f2a164ebb6fc4b91a510fe90b6efc6bffd76dff76e4",
-    "Plugins/x86_64/libblazium_api.so": "32a38909a420c301b93f88741b09b6e3c07bb713de6189589258bfaf093277fa",
+    "Plugins/x86_64/blazium_api64.dll": "2e714ce4f6a438e44963ceac229d9beb36443d30441263afa5db1e9cafddbef2",
+    "Plugins/x86_64/blazium_api64.lib": "8c32c6f33027ecbf1c0e0ca3ddc5f56da52d30e69e220546e432aa0868011b28",
+    "Plugins/x86_64/libblazium_api.so": "d5dbd575f7a02d9522fdb34cb1c61ed5ab2f05033114e30fb940438de0cea53d",
 }
 for file, want in LIBRARY.items():
     data = Path(file).read_bytes()
@@ -124,7 +126,7 @@ if not jslib.is_file():
     print("missing Plugins/WebGL/Blazium.jslib")
     sys.exit(1)
 js = jslib.read_text(encoding="utf-8")
-for name in ("BlaziumWeb_HasHost", "BlaziumWeb_Call", "BlaziumWeb_Begin", "BlaziumWeb_KnownAuth", "BlaziumWeb_Token", "godotCall"):
+for name in ("BlaziumWeb_HasHost", "BlaziumWeb_Call", "BlaziumWeb_Begin", "BlaziumWeb_KnownAuth", "BlaziumWeb_ErrorsRefused", "BlaziumWeb_Token", "godotCall"):
     if name not in js:
         print("jslib missing " + name)
         sys.exit(1)
