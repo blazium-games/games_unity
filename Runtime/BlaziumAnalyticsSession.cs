@@ -83,6 +83,10 @@ namespace Blazium.Games
             string os = "android";
 #elif UNITY_IOS || UNITY_TVOS
             string os = "ios";
+#elif UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            string os = "windows";
+#elif UNITY_STANDALONE_LINUX || UNITY_EDITOR_LINUX
+            string os = "linux";
 #else
             string os = "macos";
 #endif

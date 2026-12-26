@@ -48,7 +48,11 @@ namespace UnityEngine
         public static string persistentDataPath { get { return ""; } }
         public static string version { get { return ""; } }
         public static string unityVersion { get { return ""; } }
+        public delegate void LogCallback(string condition, string stackTrace, LogType type);
+        public static event LogCallback logMessageReceivedThreaded { add { } remove { } }
     }
+
+    public enum LogType { Error, Assert, Warning, Log, Exception }
 
     public static class Debug
     {
