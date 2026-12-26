@@ -24,6 +24,7 @@ namespace Blazium.Games
         public string Body = string.Empty;
         public string RequestId = string.Empty;
         public string RetryAfter = string.Empty;
+        public string Etag = string.Empty;
         // Set when the call failed. Key is the platform error key ("rate_limited", "http_404") or a client key.
         public string ErrorKey = string.Empty;
         public string Message = string.Empty;

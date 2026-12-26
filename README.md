@@ -75,6 +75,22 @@ There is no Blazium library for these platforms. From 2.6.0 the package sends th
 
 Sign-in, lobbies, bug reports and `BlaziumUser.RecordEvent` still need the library or `BlaziumUnitySignIn`.
 
+#### Remote config and A/B tests
+
+Settings that you publish on the **Remote config** page of the game reach the players without a new build:
+
+```csharp
+BlaziumRemoteConfig.Updated += ApplySettings;   // the values changed
+BlaziumRemoteConfig.Fetch();                    // once, after Init or BlaziumAnalytics.Configure
+double gold = BlaziumRemoteConfig.GetNumber("start_gold", 100);
+```
+
+- `GetString`, `GetNumber`, `GetBool` and `GetJson` return your fallback until there is an answer, or when the value has another type. No call waits for the network.
+- The values are asked for again every five minutes. The last answer is kept on the device for a start without network.
+- It works without analytics consent. A player who accepted `usage` can also be in an A/B test, and each event then names the test and the version by itself. After a refusal the player gets the normal values.
+- Windows and Linux need the library that came with this version of the package. With an older one the call returns `NOT_SUPPORTED` and each value is your fallback.
+- Keep an Analytics Session or a `BlaziumTick` in the scene, or nothing is updated.
+
 #### Exceptions
 
 `BlaziumErrors` reports C# exceptions that nothing in your game caught. They appear on the **Errors** page of the game, with type, text and stack. It is off until you turn it on:

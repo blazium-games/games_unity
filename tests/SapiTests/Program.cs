@@ -26,6 +26,7 @@ namespace Blazium.Games.Tests
             result.Status = reply.Status;
             result.Body = reply.Body;
             result.RetryAfter = reply.RetryAfter;
+            result.Etag = reply.Etag;
             result.RequestId = reply.RequestId;
             yield break;
         }
@@ -214,6 +215,7 @@ namespace Blazium.Games.Tests
             EventSenderTests.Run();
             ErrorReportTests.Run();
             MetricTests.Run();
+            RemoteConfigTests.Run();
 
             if (failures > 0)
             {

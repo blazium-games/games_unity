@@ -135,6 +135,10 @@ namespace Blazium.Games
                 DropAuth();
                 ForgetTokens(); // they belong to the player from before
             }
+            if (name == "config.updated")
+            {
+                BlaziumRemoteConfig.FromPage(json);
+            }
             Push(pending, MaxPending, name, json);
         }
 
@@ -543,6 +547,10 @@ namespace Blazium.Games
                     authAskedAt = 0;
                     authJson = reply.Json;
                 }
+            }
+            else if (reply.Method.StartsWith("config.", StringComparison.Ordinal))
+            {
+                BlaziumRemoteConfig.FromPage(reply.Json);
             }
             else if (reply.Method == "auth.logout" && Ok(reply.Json))
             {

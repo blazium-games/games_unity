@@ -67,6 +67,17 @@ namespace Blazium.Games
             }
             BlaziumErrors.Tick();
             BlaziumMetrics.Tick();
+            BlaziumRemoteConfig.Tick();
+        }
+
+        internal static string FetchConfig()
+        {
+            return sender == null ? NotConfigured() : sender.FetchConfig();
+        }
+
+        internal static string ConfigState()
+        {
+            return sender == null ? NotConfigured() : sender.ConfigState();
         }
 
         // The package keeps the choice only where it sends the events itself.

@@ -81,6 +81,8 @@ SYMBOLS = [
     "BlaziumAPI_FlushEvents",
     "BlaziumAPI_ResetInstallId",
     "BlaziumAPI_DeleteMyData",
+    "BlaziumAPI_FetchRemoteConfig",
+    "BlaziumAPI_RemoteConfig",
 ]
 
 # The player library from the sdk-v2.4.3 release of games_sdk. Copy new files from a release after
