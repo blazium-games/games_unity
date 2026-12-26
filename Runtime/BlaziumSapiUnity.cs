@@ -34,6 +34,7 @@ namespace Blazium.Games
                 result.Body = reached && web.downloadHandler != null ? web.downloadHandler.text : string.Empty;
                 result.RequestId = web.GetResponseHeader("x-request-id") ?? string.Empty;
                 result.RetryAfter = web.GetResponseHeader("retry-after") ?? string.Empty;
+                result.Etag = web.GetResponseHeader("etag") ?? string.Empty;
             }
         }
 

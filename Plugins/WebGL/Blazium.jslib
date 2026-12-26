@@ -133,6 +133,24 @@ var LibraryBlaziumWeb = {
         return out;
     },
 
+    // Keeps a no to error events, because the page keeps only the choice for usage. 1 saves it, 0 removes it
+    // and -1 reads it. Each game on the platform has its own address. Elsewhere the folder tells them apart.
+    // Without storage the answer is the value itself, and the no counts until the page is reloaded.
+    BlaziumWeb_ErrorsRefused: function (value) {
+        try {
+            var own = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\./i.test(window.location.hostname);
+            var key = "blazium_errors_refused" + (own ? "" : ":" + window.location.pathname.replace(/[^\/]*$/, ""));
+            if (value === 1) {
+                window.localStorage.setItem(key, "1");
+            } else if (value === 0) {
+                window.localStorage.removeItem(key);
+            }
+            return window.localStorage.getItem(key) === "1" ? 1 : 0;
+        } catch (err) {
+            return value === 1 ? 1 : 0;
+        }
+    },
+
     BlaziumWeb_Origin: function () {
         var origin = "";
         try {

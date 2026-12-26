@@ -402,16 +402,25 @@ namespace Blazium.Games.Tests
             Program.Check(!Sent(host, "analytics.setConsent").GetProperty("analytics").GetBoolean(), "usage refused");
             BlaziumAnalytics.SetConsent("false");
             Program.Check(!Sent(host, "analytics.setConsent").GetProperty("analytics").GetBoolean(), "everything refused");
+            int saved = 0;
+            BlaziumAnalytics.WebErrorsStore = value => { saved = value < 0 ? saved : value; return saved; };
             BlaziumAnalytics.SetConsent(true, false, true, true);
             calls = host.Calls.Count;
             Program.Check(BlaziumAnalytics.ErrorEvent("error", "x").Contains("consent_required"), "error events refused");
+            BlaziumAnalytics.ReloadWebChoice();
+            Program.Check(BlaziumAnalytics.ErrorEvent("error", "x").Contains("consent_required"), "error events stay refused after a reload");
+            BlaziumAnalytics.SetConsent("{\"usage\":1}");
+            BlaziumAnalytics.ReloadWebChoice();
+            Program.Check(BlaziumAnalytics.ErrorEvent("error", "x").Contains("consent_required"), "a wrong choice does not remove the refusal");
             Program.Check(BlaziumAnalytics.SetConsent("{\"usage\":1}").Contains("BAD_REQUEST"), "a choice is a boolean");
             Program.Check(BlaziumAnalytics.SetConsent("yes").Contains("BAD_REQUEST"), "choices are an object");
             Program.Check(BlaziumAnalytics.LevelStart("w1", "[1]").Contains("BAD_REQUEST"), "refused typed fields");
             Program.Check(host.Calls.Count == calls, "refused calls do not reach the page");
             BlaziumAnalytics.SetConsent("true");
+            BlaziumAnalytics.ReloadWebChoice();
             BlaziumAnalytics.ErrorEvent("error", "x");
             Program.Check(Sent(host, "analytics.track").GetProperty("name").GetString() == "error_event", "error events allowed");
+            BlaziumAnalytics.WebErrorsStore = BlaziumWebHost.StoreErrorsRefused;
 
             BlaziumAnalytics.SetGlobalFields("{\"mode\":\"coop\"}");
             Program.Check(Sent(host, "analytics.setGlobalFields").GetProperty("fields").GetProperty("mode").GetString() == "coop", "global fields");

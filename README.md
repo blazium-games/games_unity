@@ -4,7 +4,7 @@ Unity package for [Blazium Games](https://blazium.games), a game publishing plat
 
 ## Install
 
-Download `com.blazium.games-<version>.tgz` from [Releases](https://github.com/blazium-games/games_unity/releases) and use Package Manager (**Add package from tarball**). The package includes `blazium_api64.dll`, `blazium_api64.lib`, and `libblazium_api.so` from the [sdk-v2.4.3](https://github.com/blazium-games/games_sdk/releases/tag/sdk-v2.4.3) redistributables, under `Plugins/x86_64`. The libraries have their own terms, the [SDK agreement](https://github.com/blazium-games/games_sdk/blob/main/SDK_AGREEMENT.txt). Put `game.blaze` beside the built player. Add one `BlaziumTick`. Do not also call `RunCallbacks` every frame, and do not call `BlaziumApi.Init` and `BlaziumGameServer.Init` in the same process. macOS has no player library. On Linux the library supports x86-64 systems with glibc 2.28 and the libstdc++ of GCC 8, or newer. Debian 10, Ubuntu 20.04 and RHEL 8 are the oldest that have both.
+Download `com.blazium.games-<version>.tgz` from [Releases](https://github.com/blazium-games/games_unity/releases) and use Package Manager (**Add package from tarball**). The package includes `blazium_api64.dll`, `blazium_api64.lib`, and `libblazium_api.so` from the [sdk-v2.4.8](https://github.com/blazium-games/games_sdk/releases/tag/sdk-v2.4.8) redistributables, under `Plugins/x86_64`. The libraries have their own terms, the [SDK agreement](https://github.com/blazium-games/games_sdk/blob/main/SDK_AGREEMENT.txt). Put `game.blaze` beside the built player. Add one `BlaziumTick`. Do not also call `RunCallbacks` every frame, and do not call `BlaziumApi.Init` and `BlaziumGameServer.Init` in the same process. macOS has no player library. On Linux the library supports x86-64 systems with glibc 2.28 and the libstdc++ of GCC 8, or newer. Debian 10, Ubuntu 20.04 and RHEL 8 are the oldest that have both.
 
 The public `ReportBug` method sends the in-game report. An empty build id and an empty screenshot path omit those parts. A screenshot must be a PNG, JPEG or WebP of up to 32 MiB, or 2 MiB in the browser, where it is sent to the play page. If it cannot be read or sent, the report goes without it and the returned JSON has `screenshot_missing` with the reason. The launcher also checks that the path belongs to the game.
 
@@ -75,6 +75,23 @@ There is no Blazium library for these platforms. From 2.6.0 the package sends th
 
 Sign-in, lobbies, bug reports and `BlaziumUser.RecordEvent` still need the library or `BlaziumUnitySignIn`.
 
+#### Remote config and A/B tests
+
+Settings that you publish on the **Remote config** page of the game reach the players without a new build:
+
+```csharp
+BlaziumRemoteConfig.Updated += ApplySettings;   // the values changed
+BlaziumRemoteConfig.Fetch();                    // once, after Init or BlaziumAnalytics.Configure
+double gold = BlaziumRemoteConfig.GetNumber("start_gold", 100);
+```
+
+- `GetString`, `GetNumber`, `GetBool` and `GetJson` return your fallback until there is an answer, or when the value has another type. No call waits for the network.
+- The values are asked for again every five minutes. The last answer is kept on the device for a start without network.
+- It works without analytics consent. A player who accepted `usage` can also be in an A/B test, and each event then names the test and the version by itself. After a refusal the player gets the normal values.
+- Windows and Linux need the library that came with this version of the package. With an older one the call returns `NOT_SUPPORTED` and each value is your fallback.
+- On Windows and Linux the launcher tells the library which build runs. If your game also starts without the launcher, put `"build_id"` into `game.blaze` or call `BlaziumUser.RecordStandardEvents(buildId)` first. Without a build id `Fetch` returns `missing_build`.
+- Keep an Analytics Session or a `BlaziumTick` in the scene, or nothing is updated.
+
 #### Exceptions
 
 `BlaziumErrors` reports C# exceptions that nothing in your game caught. They appear on the **Errors** page of the game, with type, text and stack. It is off until you turn it on:
@@ -116,7 +133,7 @@ BlaziumMetrics.Distribution("level_load_time", 840, "ms");
 - Keep an Analytics Session or a `BlaziumTick` in the scene, or nothing is sent.
 - It works in the editor, where values are marked as editor runs. It does not work in a browser game.
 
-In a WebGL build the page has one choice, `usage`, and one player group. Call `SetConsent` at each start there, because a refusal of error events is kept only for the run.
+In a WebGL build the page has one choice, `usage`, and one player group. A refusal of error events is kept in the browser. Call `SetConsent` at each start anyway: a browser can block storage, and then the refusal counts only until the page is reloaded.
 
 ## Answers in a WebGL build
 

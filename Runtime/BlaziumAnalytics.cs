@@ -4,11 +4,14 @@ namespace Blazium.Games
 {
     // Analytics events of the game. In a WebGL build they go through the page's analytics, which keeps
     // the player's choice, and never through the signed-in player.event call, which does not ask for it.
-    // The page has one choice for all categories: usage. A refusal of error events is kept for this run,
-    // so a WebGL build calls SetConsent again at each start. In the editor, test mode sends the events as tests.
+    // The page has one choice for all categories: usage. This package keeps a refusal of error events in the
+    // browser. Where the browser blocks that, it counts for the run, so a WebGL build calls SetConsent at each start.
+    // In the editor, test mode sends the events as tests.
     public static class BlaziumAnalytics
     {
-        private static bool webErrorsRefused;
+        private static bool? webErrorsRefused;
+        // Keeps the refusal in the browser: 1 saves it, 0 removes it and -1 reads it. Tests supply a fake.
+        internal static System.Func<int, int> WebErrorsStore = BlaziumWebHost.StoreErrorsRefused;
         private static bool testSession;
         private static BlaziumEventSender sender;
         private static bool sessionWanted;
@@ -67,6 +70,17 @@ namespace Blazium.Games
             }
             BlaziumErrors.Tick();
             BlaziumMetrics.Tick();
+            BlaziumRemoteConfig.Tick();
+        }
+
+        internal static string FetchConfig()
+        {
+            return sender == null ? NotConfigured() : sender.FetchConfig();
+        }
+
+        internal static string ConfigState()
+        {
+            return sender == null ? NotConfigured() : sender.ConfigState();
         }
 
         // The package keeps the choice only where it sends the events itself.
@@ -317,7 +331,7 @@ namespace Blazium.Games
                 usage = BlaziumJson.Field(choices, "usage");
                 if (errors == "true" || errors == "false")
                 {
-                    webErrorsRefused = errors == "false";
+                    RefuseWebErrors(errors == "false");
                 }
                 if (usage != "true" && usage != "false")
                 {
@@ -326,7 +340,7 @@ namespace Blazium.Games
             }
             else
             {
-                webErrorsRefused = choices == "false";
+                RefuseWebErrors(choices == "false");
             }
             return BlaziumWebHost.Player("analytics.setConsent", "{\"analytics\":" + usage + "}");
         }
@@ -360,9 +374,25 @@ namespace Blazium.Games
             return Web ? BlaziumWebHost.Player("analytics.deleteMyData", "{}") : BlaziumNative.DeleteMyData();
         }
 
+        private static void RefuseWebErrors(bool refused)
+        {
+            webErrorsRefused = refused;
+            WebErrorsStore(refused ? 1 : 0);
+        }
+
+        // As after a reload of the page. For tests.
+        internal static void ReloadWebChoice()
+        {
+            webErrorsRefused = null;
+        }
+
         private static string WebTrack(string name, string fieldsJson)
         {
-            if (webErrorsRefused && name == "error_event")
+            if (webErrorsRefused == null)
+            {
+                webErrorsRefused = WebErrorsStore(-1) == 1;
+            }
+            if (webErrorsRefused == true && name == "error_event")
             {
                 return "{\"ok\":true,\"queued\":false,\"reason\":\"consent_required\"}";
             }

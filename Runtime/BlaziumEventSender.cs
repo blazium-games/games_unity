@@ -12,7 +12,7 @@ namespace Blazium.Games
     // Sends analytics events on platforms without the Blazium library: Android, iOS, tvOS and macOS.
     // Same rules as the library: every event is on disk before it is sent, a failed batch is sent again,
     // and a refusal deletes what waits together with the random install id. Use it from the main thread.
-    internal sealed class BlaziumEventSender
+    internal sealed partial class BlaziumEventSender
     {
         internal const string SdkVersion = "2.6.0"; // the release writes its own version here
 
@@ -97,6 +97,7 @@ namespace Blazium.Games
             this.device = device;
             this.warn = warn;
             Load();
+            LoadConfig();
             lastSend = Running();
         }
 
@@ -219,6 +220,7 @@ namespace Blazium.Games
         // Call it each frame. It sends when enough waits or enough time has passed.
         internal void Tick()
         {
+            ConfigTick();
             long now = Running();
             if (sessionActive && pausedAt == 0 && now - lastSaved >= 60)
             {
@@ -376,6 +378,7 @@ namespace Blazium.Games
 
         private void Forget()
         {
+            ForgetTests();
             queue.Clear();
             queueBytes = 0;
             installId = string.Empty;
@@ -455,6 +458,7 @@ namespace Blazium.Games
                 pairs.Add("\"install_id\":\"" + installId + "\"");
             }
             Put(pairs, seen, "build_id", Text(Cut(build, 64)));
+            PutTests(pairs, seen);
             foreach (KeyValuePair<string, string> field in device)
             {
                 Put(pairs, seen, field.Key, Text(field.Value));
@@ -903,6 +907,8 @@ namespace Blazium.Games
             if (installId.Length == 0)
             {
                 installId = NewId();
+                configPlayer++;
+                configNext = 0; // now the player can be in a test
                 SaveState();
             }
         }

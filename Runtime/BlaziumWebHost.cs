@@ -135,6 +135,10 @@ namespace Blazium.Games
                 DropAuth();
                 ForgetTokens(); // they belong to the player from before
             }
+            if (name == "config.updated")
+            {
+                BlaziumRemoteConfig.FromPage(json);
+            }
             Push(pending, MaxPending, name, json);
         }
 
@@ -544,6 +548,10 @@ namespace Blazium.Games
                     authJson = reply.Json;
                 }
             }
+            else if (reply.Method.StartsWith("config.", StringComparison.Ordinal))
+            {
+                BlaziumRemoteConfig.FromPage(reply.Json);
+            }
             else if (reply.Method == "auth.logout" && Ok(reply.Json))
             {
                 DropAuth();
@@ -682,6 +690,16 @@ namespace Blazium.Games
 #endif
         }
 
+        // See BlaziumWeb_ErrorsRefused in Blazium.jslib.
+        internal static int StoreErrorsRefused(int value)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return BlaziumWeb_ErrorsRefused(value);
+#else
+            return value == 1 ? 1 : 0;
+#endif
+        }
+
         private static long Now()
         {
             return DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -793,6 +811,9 @@ namespace Blazium.Games
 
         [DllImport("__Internal")]
         private static extern string BlaziumWeb_Token(string url, string audience);
+
+        [DllImport("__Internal")]
+        private static extern int BlaziumWeb_ErrorsRefused(int value);
 
         [DllImport("__Internal")]
         private static extern string BlaziumWeb_Origin();

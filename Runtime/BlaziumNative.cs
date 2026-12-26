@@ -244,6 +244,12 @@ namespace Blazium.Games
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         private static extern IntPtr BlaziumAPI_DeleteMyData();
 
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_FetchRemoteConfig();
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_RemoteConfig();
+
         private static bool Live(BlaziumSession.Kind kind)
         {
             return BlaziumSession.Current == kind;
@@ -660,6 +666,16 @@ namespace Blazium.Games
             return AnalyticsString(() => Copy(BlaziumAPI_DeleteMyData()));
         }
 
+        internal static string FetchRemoteConfig()
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_FetchRemoteConfig()));
+        }
+
+        internal static string RemoteConfig()
+        {
+            return AnalyticsString(() => Copy(BlaziumAPI_RemoteConfig()));
+        }
+
         private static string AnalyticsString(Func<string> call)
         {
             if (!Live(BlaziumSession.Kind.Client))
@@ -780,6 +796,8 @@ namespace Blazium.Games
         internal static string FlushEvents() { return BlaziumWebHost.Unsupported("FlushEvents"); }
         internal static string ResetInstallId() { return BlaziumWebHost.Unsupported("ResetInstallId"); }
         internal static string DeleteMyData() { return BlaziumWebHost.Unsupported("DeleteMyData"); }
+        internal static string FetchRemoteConfig() { return BlaziumWebHost.Unsupported("FetchRemoteConfig"); }
+        internal static string RemoteConfig() { return BlaziumWebHost.Unsupported("RemoteConfig"); }
     }
 }
 #endif
