@@ -655,11 +655,8 @@ namespace Blazium.Games
             StringBuilder text = new StringBuilder();
             text.Append("scene: ").Append(SceneManager.GetActiveScene().name);
             text.Append("\ntime: ").Append(DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)).Append("Z");
-            text.Append("\nrunning for: ").Append((int)Time.realtimeSinceStartup).Append(" s");
             text.Append("\nengine: Unity ").Append(Application.unityVersion);
             text.Append("\nsystem: ").Append(SystemInfo.operatingSystem);
-            text.Append("\nprocessor: ").Append(SystemInfo.processorType);
-            text.Append("\ngraphics: ").Append(SystemInfo.graphicsDeviceName).Append(" (").Append(SystemInfo.graphicsDeviceVersion).Append(")");
             text.Append("\nwindow: ").Append(Screen.width).Append(" x ").Append(Screen.height);
             text.Append("\nlanguage: ").Append(Application.systemLanguage);
             if (extra.Length > 0)
