@@ -4,6 +4,12 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 
+namespace UnityEngine.SceneManagement
+{
+    public struct Scene { public string name { get { return ""; } } }
+    public static class SceneManager { public static Scene GetActiveScene() { return new Scene(); } }
+}
+
 namespace UnityEngine
 {
     public class Object
@@ -50,6 +56,7 @@ namespace UnityEngine
         public static string unityVersion { get { return ""; } }
         public delegate void LogCallback(string condition, string stackTrace, LogType type);
         public static event LogCallback logMessageReceivedThreaded { add { } remove { } }
+        public static event Action quitting { add { } remove { } }
     }
 
     public enum LogType { Error, Assert, Warning, Log, Exception }

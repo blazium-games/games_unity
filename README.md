@@ -92,6 +92,30 @@ BlaziumAnalytics.SetConsent(crashes: false, errors: true, performance: false, us
 - Keep an Analytics Session or a `BlaziumTick` in the scene, or nothing is sent.
 - It works on Windows, Linux, macOS, Android, iOS and tvOS. It does not work in the editor or in a browser game, and it does not catch native crashes.
 
+#### Custom metrics
+
+`BlaziumMetrics` measures numbers of your own, such as shots fired or a loading time, and compares them between builds on the **Metrics** page. It is off until you turn it on:
+
+```csharp
+BlaziumAnalytics.Configure("<game_uid>", "<build_id>");
+BlaziumMetrics.Enable();
+BlaziumAnalytics.SetConsent(crashes: false, errors: false, performance: true, usage: true);   // after you asked the player
+BlaziumMetrics.SetAttributes("{\"difficulty\":\"hard\"}");
+
+BlaziumMetrics.Count("shots_fired", 1, "count", "{\"weapon\":\"bow\"}");
+BlaziumMetrics.Gauge("enemies_alive", 12);
+BlaziumMetrics.Distribution("level_load_time", 840, "ms");
+```
+
+- `Count` adds up, `Gauge` is a level that goes up and down, and `Distribution` gives you percentiles. A metric keeps the kind and the unit it was first sent with.
+- Attributes are text, numbers, `true` or `false`, up to 8 for each metric. Use a few fixed values, and never a name, an email or an account ID.
+- Values are added up on the device and sent every 5 minutes, and when the player leaves the app. What could not be sent waits in `Application.persistentDataPath` for up to 7 days. `BlaziumMetrics.Flush()` sends at once.
+- Nothing is kept or sent before the player accepts `performance`. A refusal deletes what waits. On Windows and Linux call `SetConsent` at each start, because the package cannot read the choice that the library saved.
+- A call returns `false` when the value is not counted. The Console says why, once for each reason.
+- To count devices, the random id of the installation goes along on Android, iOS, tvOS and macOS when the player accepts `usage`. On Windows and Linux the number of devices stays 0, so the comparison of two builds answers `not_enough_data` when only those systems send.
+- Keep an Analytics Session or a `BlaziumTick` in the scene, or nothing is sent.
+- It works in the editor, where values are marked as editor runs. It does not work in a browser game.
+
 In a WebGL build the page has one choice, `usage`, and one player group. Call `SetConsent` at each start there, because a refusal of error events is kept only for the run.
 
 ## Answers in a WebGL build

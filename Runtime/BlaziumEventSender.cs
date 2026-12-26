@@ -105,6 +105,7 @@ namespace Blazium.Games
 
         private bool UsageAllowed { get { return usage && (decided || !requireConsent); } }
         internal bool ErrorsAccepted { get { return errors && decided; } }
+        internal bool PerformanceAccepted { get { return performance && decided; } }
         private bool ErrorsAllowed { get { return errors && (decided || !requireConsent); } }
 
         internal string Record(string name, string fieldsJson)
