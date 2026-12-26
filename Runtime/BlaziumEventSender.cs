@@ -103,6 +103,9 @@ namespace Blazium.Games
 
         internal int Waiting { get { return queue.Count; } }
         internal string InstallId { get { return installId; } }
+        // The play session, only when the player said yes to usage events.
+        internal bool SessionAgreed { get { return usage && decided; } }
+        internal string AgreedSession { get { return SessionAgreed && sessionActive ? sessionId : string.Empty; } }
 
         private bool UsageAllowed { get { return usage && (decided || !requireConsent); } }
         internal bool ErrorsAccepted { get { return errors && decided; } }

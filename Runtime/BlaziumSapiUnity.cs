@@ -20,9 +20,9 @@ namespace Blazium.Games
             {
                 web.timeout = request.TimeoutSeconds > 0 ? request.TimeoutSeconds : TimeoutSeconds;
                 web.downloadHandler = new DownloadHandlerBuffer();
-                if (request.Method != "GET" && request.Method != "DELETE" && request.Body.Length > 0)
+                if (request.Method != "GET" && request.Method != "DELETE" && (request.Data != null || request.Body.Length > 0))
                 {
-                    web.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(request.Body));
+                    web.uploadHandler = new UploadHandlerRaw(request.Data ?? Encoding.UTF8.GetBytes(request.Body));
                 }
                 foreach (var header in request.Headers)
                 {

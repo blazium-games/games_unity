@@ -603,6 +603,23 @@ namespace Blazium.Games
             return true;
         }
 
+        // Sends a request with this session, but only while the same player is signed in.
+        internal IEnumerator SendAs(string player, Func<string, string> name, BlaziumSapiRequest request, BlaziumSapiResult result)
+        {
+            yield return Refresh(false);
+            string used = session;
+            if (used.Length == 0 || name(UserUid) != player)
+            {
+                yield break; // Status 0: it was not sent
+            }
+            request.Headers["Authorization"] = "Bearer " + used;
+            yield return transport.Send(request, result);
+            if (result.Status == 401 && used == session)
+            {
+                Drop(BlaziumSignInState.Idle);
+            }
+        }
+
         public void Forget()
         {
             cache.Clear();
