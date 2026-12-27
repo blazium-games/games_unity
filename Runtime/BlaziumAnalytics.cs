@@ -21,6 +21,7 @@ namespace Blazium.Games
         private static bool oldLibraryNoted;
         private static string scene = string.Empty;
         private static bool sceneTold = true;
+        private static bool webUsage; // a yes to usage in this run of a browser game
 
         // The words that a player has to read before a yes to play sessions, and their number for SetConsentForText.
         // Show them as they are. Without a Blazium sign-in in your game you can leave out the last sentence.
@@ -96,11 +97,16 @@ namespace Blazium.Games
 
         private static void TellScene()
         {
-            if (sceneTold || Web)
+            if (sceneTold || (Web && !webUsage))
             {
                 return;
             }
-            if (sender != null)
+            if (Web)
+            {
+                BlaziumWebHost.Player("analytics.setScene", "{\"scene\":\"" + BlaziumWebHost.Q(scene) + "\"}");
+                sceneTold = true;
+            }
+            else if (sender != null)
             {
                 sender.SetScene(scene);
                 sceneTold = true;
@@ -126,14 +132,7 @@ namespace Blazium.Games
         // BlaziumTick calls it each frame.
         internal static void Tick()
         {
-#if UNITY_2021_3_OR_NEWER
-            UnityEngine.SceneManagement.Scene active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
-            if (active != shown)
-            {
-                shown = active;
-                SetScene(active.name);
-            }
-#endif
+            LookAtScene();
             TellScene();
             if (sender != null)
             {
@@ -143,6 +142,18 @@ namespace Blazium.Games
             BlaziumMetrics.Tick();
             BlaziumBugReports.Tick();
             BlaziumRemoteConfig.Tick();
+        }
+
+        private static void LookAtScene()
+        {
+#if UNITY_2021_3_OR_NEWER
+            UnityEngine.SceneManagement.Scene active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (active != shown)
+            {
+                shown = active;
+                SetScene(active.name);
+            }
+#endif
         }
 
         // Somebody signed in or out.
@@ -377,7 +388,8 @@ namespace Blazium.Games
         // SetConsent for a window that shows PlaySessionWords. text is their number, PlaySessionText, and the
         // choices must name usage. Only a yes here is a yes to play sessions: the service then keeps a record of
         // each run with its scene, length and ending. SetConsent never does that, because nobody knows which
-        // words the player read. A browser game and an older library take it like SetConsent.
+        // words the player read. An older library takes it like SetConsent, and so
+        // does a browser page that allows no play sessions, such as one of a class project.
         public static string SetConsentForText(string choicesJson, int text)
         {
             if (text < 1 || text > BlaziumEventSender.MaxText)
@@ -479,7 +491,17 @@ namespace Blazium.Games
             {
                 RefuseWebErrors(choices == "false");
             }
-            return BlaziumWebHost.Player("analytics.setConsent", "{\"analytics\":" + usage + "}");
+            webUsage = usage == "true";
+            string saved = BlaziumWebHost.Player("analytics.setConsent", "{\"analytics\":" + usage + "}");
+            if (webUsage && text != 0)
+            {
+                // The page decides whether this game and this player may have play sessions. It takes the scene
+                // only now or while a session runs. The yes above stays when it refuses.
+                LookAtScene();
+                BlaziumWebHost.Player("analytics.setConsentFromWindow", "{\"text_version\":" + text + ",\"usage\":true,\"scene\":\"" + BlaziumWebHost.Q(scene) + "\"}");
+                sceneTold = true;
+            }
+            return saved;
         }
 
         public static string FlushEvents()
@@ -523,6 +545,7 @@ namespace Blazium.Games
         internal static void ReloadWebChoice()
         {
             webErrorsRefused = null;
+            webUsage = false;
         }
 
         private static string WebTrack(string name, string fieldsJson)

@@ -257,10 +257,32 @@ namespace Blazium.Games.Tests
             FakeWebHost page = new FakeWebHost();
             BlaziumAnalytics.Use(null);
             BlaziumWebHost.Install(page);
+            BlaziumAnalytics.ReloadWebChoice();
+            BlaziumAnalytics.SetScene("Menu");
+            BlaziumAnalytics.Tick();
+            Check(page.Calls.Count == 0, "browser: the page hears no scene before an answer");
+            BlaziumAnalytics.SetConsent(Yes);
+            Check(Last(page) == "analytics.setConsent {\"analytics\":true}" && page.Calls.Count == 1, "browser: a plain yes is no yes to play sessions: " + Last(page));
+            BlaziumAnalytics.SetScene("Dock \"A\"\n");
             BlaziumAnalytics.SetConsentForText(Yes, 2);
-            Check(page.Calls.Contains("analytics.setConsent"), "a browser game takes it like SetConsent");
+            Check(page.Calls.Count == 3 && page.Calls[1] == "analytics.setConsent" && Last(page) == "analytics.setConsentFromWindow {\"text_version\":2,\"usage\":true,\"scene\":\"Dock \\\"A\\\"\\n\"}", "browser: the page gets the yes, then the answer to the words with the scene: " + Last(page));
+            BlaziumAnalytics.Tick();
+            Check(page.Calls.Count == 3, "browser: the same scene is told once");
+            BlaziumAnalytics.SetScene("Canyon");
+            BlaziumAnalytics.Tick();
+            Check(page.Calls.Count == 4 && Last(page) == "analytics.setScene {\"scene\":\"Canyon\"}", "browser: a new scene goes along: " + Last(page));
+            BlaziumAnalytics.SetConsentForText("{\"usage\":false,\"errors\":true}", 2);
+            BlaziumAnalytics.SetScene("Harbor");
+            BlaziumAnalytics.Tick();
+            Check(page.Calls.Count == 5 && Last(page) == "analytics.setConsent {\"analytics\":false}", "browser: a no is a no, and no scene follows: " + Last(page));
             BlaziumWebHost.Reset();
             BlaziumAnalytics.ReloadWebChoice();
+            BlaziumAnalytics.SetScene(string.Empty);
+        }
+
+        private static string Last(FakeWebHost page)
+        {
+            return page.Calls[page.Calls.Count - 1] + " " + page.CallParams[page.CallParams.Count - 1];
         }
     }
 }

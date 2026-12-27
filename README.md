@@ -100,7 +100,7 @@ BlaziumAnalytics.SetConsentForText("{\"usage\":true,\"errors\":true}", BlaziumAn
 - A new yes ends the running session and starts another, so nothing from before the yes becomes part of a play session.
 - Once a minute the package sends a sign of life with the name of the scene, and the number of errors if the player accepts errors. It is not stored on the device. On a phone it stops while the app is in the background.
 - The words are also in the [docs](https://docs.blazium.games/docs/analytics/consent). If your game has no Blazium sign-in, you can leave out the last sentence.
-- Windows and Linux need the library of SDK 2.4.11 or newer, which is included. With an older one the Console says so once, and events work as before. A browser game takes the call like `SetConsent` for now.
+- Windows and Linux need the library of SDK 2.4.11 or newer, which is included. With an older one the Console says so once, and events work as before. In a browser the call makes play sessions only on a Blazium game page that allows them. Anywhere else a yes counts like `SetConsent`.
 
 #### Android, iOS, tvOS and macOS
 
