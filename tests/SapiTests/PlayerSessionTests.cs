@@ -344,6 +344,8 @@ namespace Blazium.Games.Tests
             Check(sapi.Ok && sapi.Token == "scoped-sapi-1" && sapi.GameUid == Game && sapi.Audience == "sapi", "sapi token");
             Check(Ask(session, "sapi").Token == "scoped-sapi-1" && fake.TokensIssued == 1, "token cached");
             Check(Ask(session, "server").Token == "scoped-server-2", "server token");
+            Check(Ask(session, "server").Token == "scoped-server-3", "a server accepts a token once, so the next one is new");
+            Check(Ask(session, "sapi").Token == "scoped-sapi-1", "the others stay cached");
             Check(sapi.Token != session.Export(), "the session is never handed out as a token");
 
             // The Scripted API client works with the session as its token source.
@@ -359,7 +361,7 @@ namespace Blazium.Games.Tests
             Check(fake.Refreshes == 0, "no renewal early");
             fake.Now += 2 * 3600 + 60;
             BlaziumTokenReply afterRenew = Ask(session, "sapi");
-            Check(fake.Refreshes == 1 && afterRenew.Token == "scoped-sapi-3", "renews when due, then asks for a fresh token");
+            Check(fake.Refreshes == 1 && afterRenew.Token == "scoped-sapi-4", "renews when due, then asks for a fresh token");
             Check(store.Load() == fake.ValidSession, "renewed session saved");
 
             // Chat: the ten minute password, never the session.

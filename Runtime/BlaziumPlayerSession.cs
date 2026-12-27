@@ -439,7 +439,8 @@ namespace Blazium.Games
         // ---- tokens ------------------------------------------------------------------------------------
 
         // The short-lived token a service wants ("sapi", "lobby", "server" or "events"). Renews the session first
-        // when it is due, and reuses a token until a minute before it ends. Never returns the session.
+        // when it is due, and reuses a token until a minute before it ends. A "server" token is new each time, because
+        // a dedicated server accepts it once. Never returns the session.
         public IEnumerator Get(string audience, BlaziumTokenReply reply)
         {
             // A browser guest has no desktop session. The play origin answers from its cookie.
@@ -505,6 +506,10 @@ namespace Blazium.Games
             if (asked != epoch)
             {
                 yield break; // the sign-in changed meanwhile, so the next call asks again
+            }
+            if (want == "server")
+            {
+                yield break; // it works once
             }
             int margin = parsed.ExpiresIn > 120 ? 60 : parsed.ExpiresIn / 2;
             TokenEntry entry = new TokenEntry();

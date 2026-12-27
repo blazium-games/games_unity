@@ -87,7 +87,7 @@ namespace Blazium.Games
         // Asks the host for a short-lived token for this game. audience is "sapi" or "lobby".
         // Returns JSON: {"ok":true,"token":"...","audience":"sapi","game_uid":"...","expires_at":"...","expires_in":600}
         // or {"ok":false,"code":"...","error":"..."}. The package never creates a token: the host asks blazium.games.
-        // The library caches it until a minute before it expires. Treat the token as a secret.
+        // The library caches it until a minute before it expires, except a "server" token, which works once. Treat the token as a secret.
         // A WebGL player posts that request to the play origin instead of the desktop library.
         public static string RequestToken(string audience)
         {
