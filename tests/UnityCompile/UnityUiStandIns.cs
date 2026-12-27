@@ -225,9 +225,19 @@ namespace UnityEngine.UI
         public enum FitMode { Unconstrained, MinSize, PreferredSize }
         public FitMode verticalFit { get; set; }
     }
+    public class Scrollbar : Selectable
+    {
+        public enum Direction { BottomToTop }
+        public RectTransform handleRect { get; set; }
+        public Direction direction { get; set; }
+    }
     public class ScrollRect : MonoBehaviour
     {
         public enum MovementType { Unrestricted, Elastic, Clamped }
+        public enum ScrollbarVisibility { AutoHide }
+        public Scrollbar verticalScrollbar { get; set; }
+        public ScrollbarVisibility verticalScrollbarVisibility { get; set; }
+        public float scrollSensitivity { get; set; }
         public RectTransform viewport { get; set; }
         public RectTransform content { get; set; }
         public bool horizontal { get; set; }

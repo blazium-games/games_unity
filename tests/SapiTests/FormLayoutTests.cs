@@ -20,6 +20,8 @@ namespace Blazium.Games.Tests
             Screen(1920, 1080, 96, false, false);
             Screen(800, 300, 96, false, true);
             Screen(320, 180, 96, false, true);
+            Screen(390, 800, 96, false, false);
+            NarrowWindow();
             Focus();
         }
 
@@ -37,6 +39,20 @@ namespace Blazium.Games.Tests
                 Program.Check(form.ButtonHeight >= 44f && form.Side + form.ButtonHeight <= form.Bottom, on + "the buttons are below the fields");
                 Program.Check(!phone || dpi == 0f || form.Unit >= dpi / 160f * 0.8f, on + "a finger fits, unit " + form.Unit);
             }
+        }
+
+        private static void NarrowWindow()
+        {
+            BlaziumFormLayout form = new BlaziumFormLayout();
+            form.Fit(390, 800, 96, false, true);
+            // Title, message, preview, two checkboxes, and four 12-unit gaps.
+            // At this width the default text with a game note uses four lines.
+            float rows = 28f + form.MessageHeight + BlaziumFormLayout.PictureHeight + 44f + (4f * 21f + 8f) + 48f;
+            Program.Check(form.FieldsHeight >= rows, "form: the full note fits at 390 by 800");
+            form.Fit(800, 450, 96, false, true);
+            Program.Check(form.Scroll(0f, rows - 92f, rows) > 0f, "form: short windows can scroll to the note");
+            form.Fit(960, 720, 96, false, true);
+            Program.Check(form.PanelHeight == 600f && form.FieldsHeight >= rows - 21f, "form: three desktop lines fit without a scrollbar");
         }
 
         private static void Focus()

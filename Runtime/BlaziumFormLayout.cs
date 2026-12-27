@@ -10,6 +10,7 @@ namespace Blazium.Games
         private const float MinHeight = 180f;
         private const float RoomyFields = 160f; // below this the status and the buttons share one row
 
+        internal const float PictureHeight = 128f;
         internal float Unit = 1f; // pixels
         internal float PanelWidth;
         internal float PanelHeight;
@@ -40,6 +41,12 @@ namespace Blazium.Games
             Unit = Math.Max(0.5f, Math.Min(Unit, Math.Min(width / MinWidth, height / MinHeight)));
             float full = picture ? 600f : 430f;
             PanelWidth = Math.Min(560f, width / Unit - 24f);
+            // Narrow panels wrap the technical details over several more lines.
+            // Use spare height before asking the player to scroll.
+            if (PanelWidth < 560f)
+            {
+                full += 64f;
+            }
             PanelHeight = Math.Min(full, height / Unit - 24f);
             Side = 16f;
             ButtonHeight = 48f;
