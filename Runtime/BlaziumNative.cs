@@ -250,6 +250,15 @@ namespace Blazium.Games
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         private static extern IntPtr BlaziumAPI_RemoteConfig();
 
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_SetConsentForText(byte[] choicesJson, int text);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_SetScene(byte[] sceneName);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr BlaziumAPI_SetUserDir(byte[] path);
+
         private static bool Live(BlaziumSession.Kind kind)
         {
             return BlaziumSession.Current == kind;
@@ -676,6 +685,37 @@ namespace Blazium.Games
             return AnalyticsString(() => Copy(BlaziumAPI_RemoteConfig()));
         }
 
+        // null when the library is older than SDK 2.4.11 and does not have the call.
+        internal static string SetConsentForText(string choicesJson, int text)
+        {
+            return Newer(() => Copy(BlaziumAPI_SetConsentForText(Utf8(choicesJson), text)));
+        }
+
+        internal static string SetScene(string name)
+        {
+            return Newer(() => Copy(BlaziumAPI_SetScene(Utf8(name))));
+        }
+
+        internal static string SetUserDir(string path)
+        {
+            return Newer(() => Copy(BlaziumAPI_SetUserDir(Utf8(path))));
+        }
+
+        private static string Newer(Func<string> call)
+        {
+            return AnalyticsString(delegate
+            {
+                try
+                {
+                    return call();
+                }
+                catch (EntryPointNotFoundException)
+                {
+                    return null;
+                }
+            });
+        }
+
         private static string AnalyticsString(Func<string> call)
         {
             if (!Live(BlaziumSession.Kind.Client))
@@ -798,6 +838,8 @@ namespace Blazium.Games
         internal static string DeleteMyData() { return BlaziumWebHost.Unsupported("DeleteMyData"); }
         internal static string FetchRemoteConfig() { return BlaziumWebHost.Unsupported("FetchRemoteConfig"); }
         internal static string RemoteConfig() { return BlaziumWebHost.Unsupported("RemoteConfig"); }
+        internal static string SetConsentForText(string choicesJson, int text) { return null; }
+        internal static string SetScene(string name) { return null; }
     }
 }
 #endif

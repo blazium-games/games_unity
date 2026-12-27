@@ -163,6 +163,16 @@ namespace Blazium.Games
             return true;
         }
 
+        // The next read or tick takes what is known now.
+        internal static void LookAgain()
+        {
+            if (revision != "page")
+            {
+                revision = string.Empty;
+                nextLook = 0;
+            }
+        }
+
         internal static void Reset()
         {
             values.Clear();

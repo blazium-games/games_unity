@@ -4,7 +4,7 @@ Unity package for [Blazium Games](https://blazium.games), a game publishing plat
 
 ## Install
 
-Download `com.blazium.games-<version>.tgz` from [Releases](https://github.com/blazium-games/games_unity/releases) and use Package Manager (**Add package from tarball**). The package includes `blazium_api64.dll`, `blazium_api64.lib`, and `libblazium_api.so` from the [sdk-v2.4.9](https://github.com/blazium-games/games_sdk/releases/tag/sdk-v2.4.9) redistributables, under `Plugins/x86_64`. The libraries have their own terms, the [SDK agreement](https://github.com/blazium-games/games_sdk/blob/main/SDK_AGREEMENT.txt). Put `game.blaze` beside the built player. Add one `BlaziumTick`. Do not also call `RunCallbacks` every frame, and do not call `BlaziumApi.Init` and `BlaziumGameServer.Init` in the same process. macOS has no player library. On Linux the library supports x86-64 systems with glibc 2.28 and the libstdc++ of GCC 8, or newer. Debian 10, Ubuntu 20.04 and RHEL 8 are the oldest that have both.
+Download `com.blazium.games-<version>.tgz` from [Releases](https://github.com/blazium-games/games_unity/releases) and use Package Manager (**Add package from tarball**). The package includes `blazium_api64.dll`, `blazium_api64.lib`, and `libblazium_api.so` from the [sdk-v2.4.11](https://github.com/blazium-games/games_sdk/releases/tag/sdk-v2.4.11) redistributables, under `Plugins/x86_64`. The libraries have their own terms, the [SDK agreement](https://github.com/blazium-games/games_sdk/blob/main/SDK_AGREEMENT.txt). Put `game.blaze` beside the built player. Add one `BlaziumTick`. Do not also call `RunCallbacks` every frame, and do not call `BlaziumApi.Init` and `BlaziumGameServer.Init` in the same process. macOS has no player library. On Linux the library supports x86-64 systems with glibc 2.28 and the libstdc++ of GCC 8, or newer. Debian 10, Ubuntu 20.04 and RHEL 8 are the oldest that have both.
 
 The public `ReportBug` method sends the in-game report. An empty build id and an empty screenshot path omit those parts. A screenshot must be a PNG, JPEG or WebP of up to 32 MiB, or 2 MiB in the browser, where it is sent to the play page. If it cannot be read or sent, the report goes without it and the returned JSON has `screenshot_missing` with the reason. The launcher also checks that the path belongs to the game.
 
@@ -31,7 +31,8 @@ yield return BlaziumBugReports.Send(new BlaziumBugReport { Message = text, Clien
 - `Sent` means the service stored it. `Failed` means it did not, and `Error` says why. Send the same text again to try once more: it is the same report and can never become two tickets.
 - `Saved` means there was no connection. The report waits in the game's data folder and is sent at the next start, after a sign-in or after a report that went through. At most five reports wait, for seven days, with a picture of up to 2 MiB. A player's report is only sent for that player. `BlaziumTick` or the form does this, and `ClearSaved()` deletes them.
 - An account that may not send reports sees the reason. Its report is not kept and not sent as a guest's.
-- Nothing is kept in a browser, or when the player signed in through the Blazium launcher. The launcher takes no report id yet, so there a second try can become a second ticket if the first one did arrive.
+- Nothing is kept in a browser, or when the player signed in through the Blazium launcher. There a second try can become a second ticket if the first one did arrive, unless the launcher is new enough to know the id of a report.
+- If the player agreed to usage events and a play session runs, the report names that session. Without that yes, and in a report that was saved for later, there is no session.
 
 ## Scripted API
 
@@ -86,6 +87,21 @@ With that library, set `"require_consent": true` in `game.blaze` (an older libra
 
 Put **Blazium > Analytics Session** on one object of the first scene and enter the game uid and the id of this build. It starts the session, sends what waits when the player leaves the app, starts a new session after 30 minutes away, and ends the session on quit. In a browser the page does this. The **Analytics** sample asks the player once and sends a level.
 
+#### Play sessions
+
+With the player's yes, the service keeps a record of each run: its scene, its length and how it ended. The player has to read these words before that yes, so show them in your own window:
+
+```csharp
+// question.text = BlaziumAnalytics.PlaySessionWords;
+BlaziumAnalytics.SetConsentForText("{\"usage\":true,\"errors\":true}", BlaziumAnalytics.PlaySessionText);
+```
+
+- `SetConsent` works as before and is never a yes to play sessions. Called again with the same yes, for example at each start, it keeps the words that the player read. A no always counts.
+- A new yes ends the running session and starts another, so nothing from before the yes becomes part of a play session.
+- Once a minute the package sends a sign of life with the name of the scene, and the number of errors if the player accepts errors. It is not stored on the device. On a phone it stops while the app is in the background.
+- The words are also in the [docs](https://docs.blazium.games/docs/analytics/consent). If your game has no Blazium sign-in, you can leave out the last sentence.
+- Windows and Linux need the library of SDK 2.4.11 or newer, which is included. With an older one the Console says so once, and events work as before. In a browser the call makes play sessions only on a Blazium game page that allows them. Anywhere else a yes counts like `SetConsent`.
+
 #### Android, iOS, tvOS and macOS
 
 There is no Blazium library for these platforms. From 2.6.0 the package sends the events itself:
@@ -111,6 +127,7 @@ double gold = BlaziumRemoteConfig.GetNumber("start_gold", 100);
 - `GetString`, `GetNumber`, `GetBool` and `GetJson` return your fallback until there is an answer, or when the value has another type. No call waits for the network.
 - The values are asked for again every five minutes. The last answer is kept on the device for a start without network.
 - It works without analytics consent. A player who accepted `usage` can also be in an A/B test, and each event then names the test and the version by itself. After a refusal the player gets the normal values.
+- A setting or a test can also be meant for a group of players that you saved. A player gets the value of the group when they are signed in, accepted `usage` and confirmed to Blazium that they are 18 or older. Student accounts always get the normal values. The package asks for it by itself, with a short-lived token of the player. The values of a group are never saved on the device, and they end after a sign-out or a refusal. On Windows and Linux this needs the library of SDK 2.4.10 or newer, which is included, and an up-to-date launcher if the player signs in through it. With older ones the player gets the normal values.
 - Windows and Linux need the library that came with this version of the package. With an older one the call returns `NOT_SUPPORTED` and each value is your fallback.
 - On Windows and Linux the launcher tells the library which build runs. If your game also starts without the launcher, put `"build_id"` into `game.blaze` or call `BlaziumUser.RecordStandardEvents(buildId)` first. Without a build id `Fetch` returns `missing_build`.
 - Keep an Analytics Session or a `BlaziumTick` in the scene, or nothing is updated.
@@ -173,7 +190,7 @@ BlaziumWebHost.HostReply += (method, json) => Debug.Log(method + " " + json);   
 
 ## Player sign-in without the launcher (2.2.0)
 
-`BlaziumPlayerSession` signs a player in from any Unity platform with C# only: no `blazium_api64.dll`, no launcher, no `game.blaze`. It shows a link, a QR code, or a short code, waits for the player to finish on blazium.games, renews the session, and returns scoped tokens for `sapi`, `lobby` and `server`, plus chat access for the Blazium IRC server. A returning player is restored from the store.
+`BlaziumPlayerSession` signs a player in from any Unity platform with C# only: no `blazium_api64.dll`, no launcher, no `game.blaze`. It shows a link, a QR code, or a short code, waits for the player to finish on blazium.games, renews the session, and returns scoped tokens for `sapi`, `lobby` and `server`, plus chat access for the Blazium IRC server. A dedicated server accepts a `server` token once, so `Get("server", reply)` returns a new one each time: ask right before the player joins, at most 30 times a minute. A returning player is restored from the store.
 
 A saved session counts as signed in only after the Blazium service accepts it, so `Restore()` needs the network; offline, the player stays signed out and `Error` says why. A session your game kept somewhere else is restored with `yield return session.Restore(savedSession)`. `Use(savedSession)` cannot wait for the service, so it no longer signs anyone in.
 

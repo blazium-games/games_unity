@@ -207,12 +207,14 @@ namespace Blazium.Games.Tests
             events.SetConsent("{\"usage\":true}");
             events.StartSession();
             Send("b", 503, "{}");
-            Program.Check(Body().Contains("name=\"session_id\"\r\n\r\n") && BlaziumBugReports.Waiting == 2, "bug: the play session after a yes");
-            events.SetConsent("{\"usage\":false}");
+            Program.Check(Body().Contains("name=\"session_id\"\r\n\r\n" + events.AgreedSession) && Body().Contains("name=\"session_agreed\"\r\n\r\ntrue") && BlaziumBugReports.Waiting == 2, "bug: the play session after a yes");
             service.Replies.Clear();
             service.Sent.Clear();
             Program.Run(BlaziumBugReports.SendSaved());
-            Program.Check(service.Sent.Count == 2 && !Body(0).Contains("session_id") && !Body(1).Contains("session_id"), "bug: a later no takes it out of a waiting report");
+            Program.Check(service.Sent.Count == 2 && !Body(0).Contains("session_id") && !Body(1).Contains("session_id"), "bug: a report that waited names no play session");
+            events.SetConsent("{\"usage\":false}");
+            Send("c", 201, "{}");
+            Program.Check(!Body().Contains("session_id") && !Body().Contains("session_agreed"), "bug: nor does one after a no");
             BlaziumBugReports.ClearSaved();
             BlaziumAnalytics.Use(null);
         }

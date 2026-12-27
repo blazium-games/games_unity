@@ -42,6 +42,11 @@ namespace Blazium.Games
             if (result == BlaziumInitResult.OK)
             {
                 BlaziumSession.Current = BlaziumSession.Kind.Client;
+                BlaziumAnalytics.LibraryStarted();
+#if UNITY_2021_3_OR_NEWER
+                // The launcher takes the picture of a bug report only from here or from the temporary folder.
+                BlaziumNative.SetUserDir(UnityEngine.Application.persistentDataPath);
+#endif
             }
             return result;
 #endif
@@ -87,7 +92,7 @@ namespace Blazium.Games
         // Asks the host for a short-lived token for this game. audience is "sapi" or "lobby".
         // Returns JSON: {"ok":true,"token":"...","audience":"sapi","game_uid":"...","expires_at":"...","expires_in":600}
         // or {"ok":false,"code":"...","error":"..."}. The package never creates a token: the host asks blazium.games.
-        // The library caches it until a minute before it expires. Treat the token as a secret.
+        // The library caches it until a minute before it expires, except a "server" token, which works once. Treat the token as a secret.
         // A WebGL player posts that request to the play origin instead of the desktop library.
         public static string RequestToken(string audience)
         {

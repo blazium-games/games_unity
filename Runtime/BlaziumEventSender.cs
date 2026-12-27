@@ -10,7 +10,7 @@ using System.Text;
 namespace Blazium.Games
 {
     // Sends analytics events on platforms without the Blazium library: Android, iOS, tvOS and macOS.
-    // Same rules as the library: every event is on disk before it is sent, a failed batch is sent again,
+    // Same rules as the library: every event but session_alive is on disk before it is sent, a failed batch is sent again,
     // and a refusal deletes what waits together with the random install id. Use it from the main thread.
     internal sealed partial class BlaziumEventSender
     {
@@ -24,6 +24,11 @@ namespace Blazium.Games
         private const int SendAtEvents = 50;
         private const int SendEverySeconds = 30;
         private const int NewSessionAfterSeconds = 1800;
+        private const int AliveEverySeconds = 60;
+        internal const int MaxText = 999;
+        // A line of the queue whose play session the player agreed to. Only the event inside it is sent, and a
+        // field of the game can never look like it.
+        private const string AgreedLine = "{\"agreed\":";
         private const string NoConsent = "{\"ok\":true,\"queued\":false,\"reason\":\"consent_required\"}";
 
         internal static int MaxQueueBytes = 5 * 1024 * 1024;
@@ -37,7 +42,10 @@ namespace Blazium.Games
             public string Name;
             public string Id;
             public string Json;
-            public int Bytes;
+            public int Bytes; // on disk
+            public bool Agreed; // the player agreed to a record of this play session
+
+            public string Line { get { return Agreed ? AgreedLine + Json + "}" : Json; } }
         }
 
         private readonly string game;
@@ -55,11 +63,17 @@ namespace Blazium.Games
         private bool errors = true;
         private bool performance = true;
         private bool usage = true;
+        private bool usageAnswered; // the player chose it, and not a setting of the game
+        private int consentText; // the number of the words that the player read before the yes to usage
 
         private string installId = string.Empty;
         private string sessionId = string.Empty;
         private bool sessionActive;
         private long sessionStarted;
+        private bool sessionAgreed; // of the running session
+        private int sessionErrors;
+        private long nextAlive;
+        private string scene = string.Empty;
         private long lastSaved;
         private long pausedAt;
         private bool booted;
@@ -68,6 +82,7 @@ namespace Blazium.Games
         private string openSession = string.Empty; // of an earlier run that did not end
         private long openStarted;
         private long openSeen;
+        private bool openAgreed;
         private readonly Dictionary<string, long> attempts = new Dictionary<string, long>();
         // Install ids whose data the service must still delete.
         private readonly List<string> toDelete = new List<string>();
@@ -104,10 +119,15 @@ namespace Blazium.Games
         internal int Waiting { get { return queue.Count; } }
         internal string InstallId { get { return installId; } }
         // The play session, only when the player said yes to usage events.
-        internal bool SessionAgreed { get { return usage && decided; } }
+        internal bool SessionAgreed { get { return usage && usageAnswered; } }
         internal string AgreedSession { get { return SessionAgreed && sessionActive ? sessionId : string.Empty; } }
 
         private bool UsageAllowed { get { return usage && (decided || !requireConsent); } }
+        private bool PlaySessionsAgreed { get { return SessionAgreed && consentText >= BlaziumAnalytics.PlaySessionText; } }
+        private bool AliveDue
+        {
+            get { return sessionActive && pausedAt == 0 && sessionAgreed && PlaySessionsAgreed && Running() >= nextAlive; }
+        }
         internal bool ErrorsAccepted { get { return errors && decided; } }
         internal bool PerformanceAccepted { get { return performance && decided; } }
         private bool ErrorsAllowed { get { return errors && (decided || !requireConsent); } }
@@ -165,6 +185,9 @@ namespace Blazium.Games
             sessionId = NewId();
             sessionActive = true;
             sessionStarted = Now();
+            sessionAgreed = PlaySessionsAgreed;
+            sessionErrors = 0;
+            nextAlive = Running() + AliveEverySeconds;
             pausedAt = 0;
             sessionCount++;
             SaveState();
@@ -194,7 +217,7 @@ namespace Blazium.Games
             playedSeconds += seconds;
             sessionActive = false;
             SaveState();
-            return Add("session_end", SessionEnd(seconds, "clean"), sessionId, at, false);
+            return Add("session_end", SessionEnd(seconds, "clean"), sessionId, at, false, sessionAgreed);
         }
 
         // Call it when the app goes to the background. The rest may never run again, so everything is on disk.
@@ -233,7 +256,7 @@ namespace Blazium.Games
             {
                 return;
             }
-            if (toDelete.Count > 0 || (halted.Length == 0 && queue.Count > 0 && (queue.Count >= SendAtEvents || now - lastSend >= SendEverySeconds)))
+            if (toDelete.Count > 0 || (halted.Length == 0 && (AliveDue || (queue.Count > 0 && (queue.Count >= SendAtEvents || now - lastSend >= SendEverySeconds)))))
             {
                 BlaziumApi.Pump(Send());
             }
@@ -297,7 +320,14 @@ namespace Blazium.Games
             return "{\"ok\":true}";
         }
 
-        internal string SetConsent(string choicesJson)
+        // The scene that the sign of life of a play session names.
+        internal void SetScene(string name)
+        {
+            scene = name;
+        }
+
+        // text is the number of the approved words that the player read. 0 means that nobody knows them.
+        internal string SetConsent(string choicesJson, int text = 0)
         {
             string raw = (choicesJson ?? string.Empty).Trim();
             Dictionary<string, string> choices = new Dictionary<string, string>();
@@ -324,6 +354,31 @@ namespace Blazium.Games
                     return Bad("consent choices must be booleans");
                 }
             }
+            string answer;
+            choices.TryGetValue("usage", out answer);
+            if (text != 0 && answer == null)
+            {
+                return Bad("an answer to a text needs the choice usage");
+            }
+            // The running session ends under the answer it began with, and a new one starts below.
+            bool renew = sessionActive && text >= BlaziumAnalytics.PlaySessionText && answer == "true" && !PlaySessionsAgreed;
+            if (renew)
+            {
+                EndSessionAt(Now());
+            }
+            if (answer != null)
+            {
+                // The same yes again, without a text, keeps the one that the player read.
+                if (answer != "true" || !SessionAgreed)
+                {
+                    consentText = 0;
+                }
+                if (answer == "true" && text != 0)
+                {
+                    consentText = text;
+                }
+                usageAnswered = true;
+            }
             if (!decided && requireConsent)
             {
                 // Only what the player was asked about is allowed.
@@ -331,7 +386,7 @@ namespace Blazium.Games
             }
             Take(choices);
             decided = true;
-            bool saved = Write("consent.json", Consent());
+            bool saved = Write("consent.json", Consent().TrimEnd('}') + ",\"usage_answered\":" + B(usageAnswered) + ",\"text\":" + N(consentText) + "}");
             if (!usage)
             {
                 Forget();
@@ -340,9 +395,17 @@ namespace Blazium.Games
             {
                 Drop(delegate(Entry entry) { return entry.Name == "error_event"; });
             }
+            if (!errors)
+            {
+                sessionErrors = 0;
+            }
             if (usage)
             {
                 EnsureInstallId();
+            }
+            if (renew)
+            {
+                StartSession();
             }
             if (!saved)
             {
@@ -353,10 +416,15 @@ namespace Blazium.Games
 
         internal string ResetInstallId()
         {
+            bool renew = sessionActive && sessionAgreed && PlaySessionsAgreed;
             Forget();
             if (UsageAllowed)
             {
                 EnsureInstallId();
+            }
+            if (renew)
+            {
+                StartSession(); // a play session belongs to one installation
             }
             return "{\"ok\":true,\"has_install_id\":" + (installId.Length > 0 ? "true" : "false") + "}";
         }
@@ -387,6 +455,7 @@ namespace Blazium.Games
             installId = string.Empty;
             sessionId = string.Empty;
             sessionActive = false;
+            sessionAgreed = false;
             sessionStarted = 0;
             pausedAt = 0;
             sessionCount = 0;
@@ -416,7 +485,7 @@ namespace Blazium.Games
             long seen = Math.Max(now - MaxAge + 24 * 3600, Math.Min(now, openSeen));
             long seconds = Seconds(openStarted, openSeen);
             playedSeconds += seconds;
-            Add("session_end", SessionEnd(seconds, "recovered"), id, seen, false);
+            Add("session_end", SessionEnd(seconds, "recovered"), id, seen, false, openAgreed);
         }
 
         private Dictionary<string, string> SessionEnd(long seconds, string ending)
@@ -428,7 +497,7 @@ namespace Blazium.Games
             return fields;
         }
 
-        private string Add(string name, Dictionary<string, string> fields, string session, long at, bool withGlobals)
+        private string Add(string name, Dictionary<string, string> fields, string session, long at, bool withGlobals, bool ofAgreed = false)
         {
             if (halted.Length > 0)
             {
@@ -499,10 +568,15 @@ namespace Blazium.Games
             entry.Name = name;
             entry.Id = id;
             entry.Json = "{" + string.Join(",", pairs.ToArray()) + "}";
-            entry.Bytes = Encoding.UTF8.GetByteCount(entry.Json);
-            if (entry.Bytes > MaxEventBytes)
+            if (Encoding.UTF8.GetByteCount(entry.Json) > MaxEventBytes)
             {
                 return BlaziumWebHost.Fail("TOO_LARGE", "event is larger than 4 KiB");
+            }
+            entry.Agreed = (ofAgreed || (sessionActive && sessionAgreed)) && PlaySessionsAgreed;
+            entry.Bytes = Encoding.UTF8.GetByteCount(entry.Line);
+            if (entry.Agreed && name == "error_event")
+            {
+                sessionErrors++;
             }
             queue.Add(entry);
             queueBytes += entry.Bytes + 1;
@@ -513,7 +587,7 @@ namespace Blazium.Games
             }
             else
             {
-                Append("events.jsonl", entry.Json + "\n");
+                Append("events.jsonl", entry.Line + "\n");
             }
             return "{\"ok\":true,\"event_id\":\"" + id + "\",\"session_id\":\"" + session + "\",\"queued\":true,\"queue_size\":" + queue.Count.ToString(CultureInfo.InvariantCulture) + "}";
         }
@@ -589,11 +663,15 @@ namespace Blazium.Games
                     toDelete.RemoveAt(0);
                     SaveState();
                 }
-                while (queue.Count > 0 && halted.Length == 0)
+                while ((queue.Count > 0 || AliveDue) && halted.Length == 0)
                 {
                     HashSet<string> sent = new HashSet<string>();
                     List<string> names = new List<string>();
                     BlaziumSapiRequest request = Request("/public/events", Batch(sent, names));
+                    if (sent.Count == 0)
+                    {
+                        nextAlive = Running() + AliveEverySeconds; // a lost sign of life is not sent again
+                    }
                     BlaziumSapiResult result = new BlaziumSapiResult();
                     yield return transport.Send(request, result);
                     lastSend = Running();
@@ -625,6 +703,11 @@ namespace Blazium.Games
                             continue;
                         }
                         string message = BlaziumJson.Field(result.Body, "message");
+                        if (sent.Count == 0)
+                        {
+                            warn("session_alive was refused. " + message);
+                            continue;
+                        }
                         warn((names.Count > 0 ? names[0] : "event") + " was refused and dropped. " + message);
                         batchLimit = MaxBatch;
                         Drop(delegate(Entry entry) { return sent.Contains(entry.Id); });
@@ -678,10 +761,24 @@ namespace Blazium.Games
             {
                 body.Append(",\"debug_build\":true");
             }
+            // Agreed play sessions and other events never share a request.
+            bool agreed = queue.Count == 0 || queue[0].Agreed;
+            if (agreed)
+            {
+                body.Append(",\"sessions_agreed\":true");
+            }
             body.Append(",\"events\":[");
+            if (queue.Count == 0)
+            {
+                return body.Append(Alive()).Append("]}").ToString();
+            }
             int bytes = 512;
             foreach (Entry entry in queue)
             {
+                if (entry.Agreed != agreed)
+                {
+                    continue;
+                }
                 if (ids.Count >= batchLimit || (ids.Count > 0 && bytes + entry.Bytes + 1 > MaxRequestBytes))
                 {
                     break;
@@ -698,11 +795,28 @@ namespace Blazium.Games
             return body.Append("]}").ToString();
         }
 
+        // Made only when it is sent and never stored. It names no installation.
+        private string Alive()
+        {
+            List<string> fields = new List<string>();
+            if (scene.Length > 0)
+            {
+                fields.Add("\"scene\":" + Text(scene));
+            }
+            if (ErrorsAllowed)
+            {
+                fields.Add("\"errors\":" + N(sessionErrors));
+            }
+            return "{\"event\":\"session_alive\",\"session_id\":\"" + sessionId + "\",\"client_time\":" + N(Now()) + ",\"properties\":{" + string.Join(",", fields.ToArray()) + "}}";
+        }
+
         // Empty when the event may be stored, else what is wrong with it.
         private static string Check(string name, Dictionary<string, string> fields)
         {
             switch (name)
             {
+                case "session_alive":
+                    return "session_alive is sent by the package itself";
                 case "level_start": case "level_complete": case "level_fail":
                     return Has(fields, "level") ? string.Empty : name + " needs a level of 1 to 128 characters";
                 case "item_acquired": case "item_used":
@@ -938,6 +1052,11 @@ namespace Blazium.Games
             {
                 decided = true;
                 Take(choices);
+                // Older versions did not keep who chose. Where the default is no, only the player can have said yes.
+                string answered;
+                usageAnswered = choices.TryGetValue("usage_answered", out answered) ? answered == "true" : requireConsent;
+                long text = usage && usageAnswered ? L(choices, "text") : 0;
+                consentText = text > 0 && text <= MaxText ? (int)text : 0;
             }
             Dictionary<string, string> state = new Dictionary<string, string>();
             Split(Read("state.json"), state);
@@ -959,6 +1078,8 @@ namespace Blazium.Games
                 openSession = Id(state, "session_id");
                 openStarted = L(state, "session_started");
                 openSeen = L(state, "session_seen");
+                string agreed;
+                openAgreed = state.TryGetValue("session_agreed", out agreed) && agreed == "true";
                 Dictionary<string, string> levels = new Dictionary<string, string>();
                 if (state.ContainsKey("attempts") && Split(state["attempts"], levels))
                 {
@@ -970,12 +1091,14 @@ namespace Blazium.Games
             }
             long oldest = Now() - MaxAge;
             bool changed = false;
-            foreach (string line in Read("events.jsonl").Split('\n'))
+            foreach (string stored in Read("events.jsonl").Split('\n'))
             {
-                if (line.Length == 0)
+                if (stored.Length == 0)
                 {
                     continue;
                 }
+                bool agreed = stored.StartsWith(AgreedLine, StringComparison.Ordinal) && stored.EndsWith("}}", StringComparison.Ordinal);
+                string line = agreed ? stored.Substring(AgreedLine.Length, stored.Length - AgreedLine.Length - 1) : stored;
                 Dictionary<string, string> fields = new Dictionary<string, string>();
                 // The last line is cut off when the game was killed while it wrote.
                 if (!Split(line, fields) || Id(fields, "event_id").Length == 0 || L(fields, "client_time") < oldest)
@@ -987,7 +1110,8 @@ namespace Blazium.Games
                 entry.Name = BlaziumJson.Field(line, "event");
                 entry.Id = Id(fields, "event_id");
                 entry.Json = line;
-                entry.Bytes = Encoding.UTF8.GetByteCount(line);
+                entry.Agreed = agreed;
+                entry.Bytes = Encoding.UTF8.GetByteCount(stored);
                 queue.Add(entry);
                 queueBytes += entry.Bytes + 1;
             }
@@ -1004,11 +1128,11 @@ namespace Blazium.Games
             json.Append(",\"session_count\":" + N(sessionCount) + ",\"played_seconds\":" + N(playedSeconds));
             if (sessionActive)
             {
-                json.Append(",\"session_id\":\"" + sessionId + "\",\"session_started\":" + N(sessionStarted) + ",\"session_seen\":" + N(pausedAt > 0 ? pausedAt : Now()));
+                json.Append(",\"session_id\":\"" + sessionId + "\",\"session_started\":" + N(sessionStarted) + ",\"session_seen\":" + N(pausedAt > 0 ? pausedAt : Now()) + ",\"session_agreed\":" + B(sessionAgreed));
             }
             else if (openSession.Length > 0)
             {
-                json.Append(",\"session_id\":\"" + openSession + "\",\"session_started\":" + N(openStarted) + ",\"session_seen\":" + N(openSeen));
+                json.Append(",\"session_id\":\"" + openSession + "\",\"session_started\":" + N(openStarted) + ",\"session_seen\":" + N(openSeen) + ",\"session_agreed\":" + B(openAgreed));
             }
             json.Append(",\"attempts\":{");
             string comma = string.Empty;
@@ -1037,7 +1161,7 @@ namespace Blazium.Games
             StringBuilder lines = new StringBuilder();
             foreach (Entry entry in queue)
             {
-                lines.Append(entry.Json).Append('\n');
+                lines.Append(entry.Line).Append('\n');
             }
             Write("events.jsonl", lines.ToString());
         }

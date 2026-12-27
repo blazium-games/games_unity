@@ -78,7 +78,7 @@ namespace Blazium.Games
             public string Key;
             public string Owner; // "" is a guest
             public string Build;
-            public string PlaySession = string.Empty;
+            public string PlaySession = string.Empty; // not in a report that waits on the device
             public BlaziumBugReport Report;
         }
 
@@ -292,8 +292,8 @@ namespace Blazium.Games
         }
 
 #if !UNITY_WEBGL || UNITY_EDITOR
-        // The launcher takes no report id yet, so a report that it could not send is not kept: it could
-        // become two tickets.
+        // Only a newer launcher knows the id that the library gives a report, and nobody can tell which one runs.
+        // So a report that it could not send is not kept: it could become two tickets.
         private static void SendByLauncher(Row row, BlaziumBugResult result)
         {
             BlaziumBugReport report = row.Report;
@@ -397,7 +397,9 @@ namespace Blazium.Games
                 Part(body, boundary, "arch", row.Report.Arch);
                 Part(body, boundary, "log", row.Report.Log);
                 // The player may have said no since the report was written.
-                Part(body, boundary, "session_id", BlaziumAnalytics.SessionAgreed ? row.PlaySession : string.Empty);
+                string playSession = BlaziumAnalytics.SessionAgreed ? row.PlaySession : string.Empty;
+                Part(body, boundary, "session_id", playSession);
+                Part(body, boundary, "session_agreed", playSession.Length > 0 ? "true" : string.Empty);
                 byte[] picture = row.Report.Screenshot;
                 if (picture != null)
                 {
@@ -475,7 +477,7 @@ namespace Blazium.Games
                 result.ScreenshotMissing = TooLarge;
             }
             string json = "{\"time\":" + Now().ToString(CultureInfo.InvariantCulture) + ",\"game\":" + S(game) + ",\"owner\":" + S(row.Owner) + ",\"build\":" + S(row.Build)
-                + ",\"play_session\":" + S(row.PlaySession) + ",\"message\":" + S(row.Report.Message) + ",\"client_version\":" + S(row.Report.ClientVersion)
+                + ",\"message\":" + S(row.Report.Message) + ",\"client_version\":" + S(row.Report.ClientVersion)
                 + ",\"os\":" + S(row.Report.Os) + ",\"arch\":" + S(row.Report.Arch) + ",\"log\":" + S(row.Report.Log)
                 + ",\"screenshot\":\"" + (picture != null ? Convert.ToBase64String(picture) : string.Empty) + "\"}";
             string part = file + ".part";
@@ -510,7 +512,6 @@ namespace Blazium.Games
                 row.Key = Path.GetFileNameWithoutExtension(file);
                 row.Owner = BlaziumJson.Field(json, "owner");
                 row.Build = BlaziumJson.Field(json, "build");
-                row.PlaySession = BlaziumJson.Field(json, "play_session");
                 row.Report = new BlaziumBugReport
                 {
                     Message = BlaziumJson.Field(json, "message"),

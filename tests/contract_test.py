@@ -3,7 +3,7 @@ import hashlib
 import re
 import sys
 
-# Keep this list aligned with games_sdk/public/blazium/blazium_api_flat.h (sdk-v2.4.9).
+# Keep this list aligned with games_sdk/public/blazium/blazium_api_flat.h (sdk-v2.4.11).
 SYMBOLS = [
     "BlaziumAPI_InitFlat",
     "BlaziumAPI_Shutdown",
@@ -83,14 +83,17 @@ SYMBOLS = [
     "BlaziumAPI_DeleteMyData",
     "BlaziumAPI_FetchRemoteConfig",
     "BlaziumAPI_RemoteConfig",
+    "BlaziumAPI_SetConsentForText",
+    "BlaziumAPI_SetScene",
+    "BlaziumAPI_SetUserDir",
 ]
 
-# The player library from the sdk-v2.4.9 release of games_sdk. Copy new files from a release after
+# The player library from the sdk-v2.4.11 release of games_sdk. Copy new files from a release after
 # checking its SHA256SUMS.txt, and update these hashes and the version in README.md.
 LIBRARY = {
-    "Plugins/x86_64/blazium_api64.dll": "e6a166546cfa5c4d0c43a6dc3dec989e4f6f314c8edbb9868afe922c0875e9c5",
-    "Plugins/x86_64/blazium_api64.lib": "c7ec9b51d6c7d292b27861df762cc01e312d40f95872dc6d76ce208f80052b08",
-    "Plugins/x86_64/libblazium_api.so": "5bfc62daff31e459be3fe76eb3d270a72978393243afaac57cb29ead1b3a1d6f",
+    "Plugins/x86_64/blazium_api64.dll": "d44992c4a89700528eef611f847e106bea8652e3c8c47bab598efb230055a30a",
+    "Plugins/x86_64/blazium_api64.lib": "52d6157c7b6e6580ededfdf3f8560ccec578bbe2b1ec542fecf93c1e79036d9b",
+    "Plugins/x86_64/libblazium_api.so": "caff06eefda62a5999ad05cfa2e381350f6f4fe703094b8b0a095aebe984b472",
 }
 for file, want in LIBRARY.items():
     data = Path(file).read_bytes()
