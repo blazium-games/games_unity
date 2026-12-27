@@ -153,4 +153,9 @@ for part in (
         print("the bug report form does not name the text of the game: " + part)
         sys.exit(1)
 
+# The version of the operating system is sent, so both checkbox texts name it.
+if form.count("engine, operating system and its version, window size, language, last log lines") != 2:
+    print("the bug report form does not name the operating system and its version")
+    sys.exit(1)
+
 print("unity contract ok")

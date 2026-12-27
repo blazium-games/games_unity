@@ -41,9 +41,9 @@ namespace Blazium.Games
         public string TitleText = "Report a bug";
         public string HintText = "What happened, and what did you expect?";
         public string PictureText = "Send this picture";
-        public string DetailsText = "Send technical details (scene, time, engine, system, window size, language, last log lines)";
+        public string DetailsText = "Send technical details (scene, time, engine, operating system and its version, window size, language, last log lines)";
         [Tooltip("Shown instead of the text above when Open gets a text of the game.")]
-        public string DetailsNoteText = "Send technical details (scene, time, engine, system, window size, language, last log lines, and a note from the game)";
+        public string DetailsNoteText = "Send technical details (scene, time, engine, operating system and its version, window size, language, last log lines, and a note from the game)";
         public string SendText = "Send";
         public string CancelText = "Cancel";
         public string CloseText = "Close";
