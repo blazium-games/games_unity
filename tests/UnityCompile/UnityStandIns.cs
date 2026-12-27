@@ -45,6 +45,7 @@ namespace UnityEngine
         public GameObject(string name, params Type[] components) { }
         public Transform transform { get { return null; } }
         public T GetComponent<T>() { return default(T); }
+        public bool activeSelf { get { return true; } }
         public void SetActive(bool value) { }
         public T AddComponent<T>() where T : Component { return null; }
     }

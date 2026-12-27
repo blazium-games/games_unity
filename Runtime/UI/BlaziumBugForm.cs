@@ -90,7 +90,7 @@ namespace Blazium.Games
         private RectTransform panel;
         private RectTransform fields;
         private RectTransform column;
-        private GameObject followed;
+        private LayoutElement messageRow;
         private InputField message;
         private string typed = string.Empty;
         private int fieldLeft = -1;
@@ -100,7 +100,7 @@ namespace Blazium.Games
         private Text status;
         private Button send;
         private Button cancel;
-        private Vector2 fitted;
+        private BlaziumFormLayout layout;
 
         private void Start()
         {
@@ -276,7 +276,6 @@ namespace Blazium.Games
 
             // The status and the buttons stay in view on a small screen. Only the fields scroll.
             fields = Child(panel, "Fields");
-            Stretch(fields, 16f, 16f, 16f, 140f);
             fields.gameObject.AddComponent<RectMask2D>();
             fields.gameObject.AddComponent<Image>().color = Color.clear;
             column = Child(fields, "Column");
@@ -316,20 +315,14 @@ namespace Blazium.Games
             sendDetails = Check(column, extra.Length > 0 ? DetailsNoteText : DetailsText);
 
             status = Label(panel, string.Empty, TextSize);
-            RectTransform line = status.rectTransform;
-            line.anchorMin = Vector2.zero;
-            line.anchorMax = new Vector2(1f, 0f);
-            line.offsetMin = new Vector2(16f, 76f);
-            line.offsetMax = new Vector2(-16f, 132f);
             status.resizeTextForBestFit = true;
             status.resizeTextMinSize = 10;
             status.resizeTextMaxSize = TextSize;
-            cancel = PushButton(CancelText, 0f, Close);
-            send = PushButton(SendText, 0.5f, Send);
+            cancel = PushButton(CancelText, Close);
+            send = PushButton(SendText, Send);
 
             Link();
-            fitted = Vector2.zero;
-            followed = null;
+            layout = new BlaziumFormLayout();
             Fit();
             Select(message);
         }
@@ -337,7 +330,7 @@ namespace Blazium.Games
         private void BuildMessage(RectTransform parent)
         {
             RectTransform box = Child(parent, "Message");
-            box.gameObject.AddComponent<LayoutElement>().preferredHeight = 120f;
+            messageRow = box.gameObject.AddComponent<LayoutElement>();
             Image back = box.gameObject.AddComponent<Image>();
             back.color = Color.white;
             Text hint = Label(box, HintText, TextSize);
@@ -416,13 +409,9 @@ namespace Blazium.Games
             return toggle;
         }
 
-        private Button PushButton(string text, float left, UnityEngine.Events.UnityAction action)
+        private Button PushButton(string text, UnityEngine.Events.UnityAction action)
         {
             RectTransform box = Child(panel, text);
-            box.anchorMin = new Vector2(left, 0f);
-            box.anchorMax = new Vector2(left + 0.5f, 0f);
-            box.offsetMin = new Vector2(left > 0f ? 6f : 16f, 16f);
-            box.offsetMax = new Vector2(left > 0f ? -16f : -6f, 64f);
             Image back = box.gameObject.AddComponent<Image>();
             back.color = Color.white;
             Text label = Label(box, text, TextSize);
@@ -514,33 +503,57 @@ namespace Blazium.Games
             }
         }
 
-        // The size of the panel follows the window. A phone gets larger units, so that a finger fits.
+        // The size of the panel follows the window. See BlaziumFormLayout.
         private void Fit()
         {
-            float unit = Application.isMobilePlatform && Screen.dpi > 0f ? Mathf.Max(1f, Screen.dpi / 160f) : Mathf.Max(1f, Mathf.Min(Screen.width, Screen.height) / 900f);
-            unit = Mathf.Max(0.5f, Mathf.Min(unit, Screen.width / 320f));
-            Vector2 now = new Vector2(Screen.width, Screen.height);
-            if (now == fitted)
+            if (!layout.Fit(Screen.width, Screen.height, Screen.dpi, Application.isMobilePlatform, picture != null))
             {
                 return;
             }
-            fitted = now;
-            root.GetComponent<CanvasScaler>().scaleFactor = unit;
+            root.GetComponent<CanvasScaler>().scaleFactor = layout.Unit;
             panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(0.5f, 0.5f);
             panel.anchoredPosition = Vector2.zero;
-            panel.sizeDelta = new Vector2(Mathf.Min(560f, now.x / unit - 24f), Mathf.Min(picture != null ? 600f : 430f, now.y / unit - 24f));
+            panel.sizeDelta = new Vector2(layout.PanelWidth, layout.PanelHeight);
+            Place();
+        }
+
+        // The status and the buttons stay in view. In a low window they share one row, so that the fields have room.
+        private void Place()
+        {
+            float side = layout.Side;
+            float top = side + layout.ButtonHeight;
+            Stretch(fields, side, side, side, layout.Bottom);
+            messageRow.preferredHeight = layout.MessageHeight;
+            float left = layout.Low ? 0.44f : 0f;
+            float middle = layout.Low ? 0.72f : 0.5f;
+            Box(cancel, left, middle, layout.Low ? 6f : side, 6f);
+            Box(send, middle, 1f, 6f, side);
+            RectTransform line = status.rectTransform;
+            if (!fields.gameObject.activeSelf)
+            {
+                Stretch(line, side, side, side, top + (layout.Low ? 8f : 12f)); // the last answer has the panel for itself
+                return;
+            }
+            line.anchorMin = Vector2.zero;
+            line.anchorMax = new Vector2(layout.Low ? left : 1f, 0f);
+            line.offsetMin = new Vector2(side, layout.Low ? side : top + 12f);
+            line.offsetMax = new Vector2(layout.Low ? 0f : -side, layout.Low ? top : top + 68f);
+        }
+
+        private void Box(Button button, float left, float right, float before, float after)
+        {
+            RectTransform box = (RectTransform)button.transform;
+            box.anchorMin = new Vector2(left, 0f);
+            box.anchorMax = new Vector2(right, 0f);
+            box.offsetMin = new Vector2(before, layout.Side);
+            box.offsetMax = new Vector2(-after, layout.Side + layout.ButtonHeight);
         }
 
         // On a small screen the fields scroll to the control that the keyboard or gamepad is on.
         private void FollowSelection()
         {
             GameObject now = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
-            if (now == followed)
-            {
-                return;
-            }
-            followed = now;
-            if (now == null || !now.transform.IsChildOf(column))
+            if (!layout.Follow(now) || now == null || !now.transform.IsChildOf(column))
             {
                 return;
             }
@@ -548,9 +561,7 @@ namespace Blazium.Games
             RectTransform control = (RectTransform)now.transform;
             float top = -column.InverseTransformPoint(control.TransformPoint(new Vector3(0f, control.rect.yMax))).y;
             float bottom = -column.InverseTransformPoint(control.TransformPoint(new Vector3(0f, control.rect.yMin))).y;
-            float at = column.anchoredPosition.y;
-            at = Mathf.Min(top, Mathf.Max(at, bottom - fields.rect.height));
-            column.anchoredPosition = new Vector2(0f, Mathf.Max(0f, at));
+            column.anchoredPosition = new Vector2(0f, layout.Scroll(column.anchoredPosition.y, top, bottom));
         }
 
         private void UseEvents()
@@ -649,7 +660,7 @@ namespace Blazium.Games
             string text = Tr(result.State == BlaziumBugState.Sent ? SentText : SavedText);
             status.text = result.ScreenshotMissing.Length > 0 ? text + "\n" + Tr(NoPictureText) : text;
             fields.gameObject.SetActive(false);
-            Stretch(status.rectTransform, 16f, 16f, 16f, 76f);
+            Place();
             send.gameObject.SetActive(false);
             cancel.GetComponentInChildren<Text>().text = Tr(CloseText);
             Go(cancel, null, null, null, null);

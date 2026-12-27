@@ -219,6 +219,7 @@ namespace Blazium.Games.Tests
             RemoteConfigTests.Run();
             BugReportTests.Run();
             LogTextTests.Run();
+            FormLayoutTests.Run();
 
             if (failures > 0)
             {
