@@ -218,6 +218,7 @@ namespace Blazium.Games.Tests
             MetricTests.Run();
             RemoteConfigTests.Run();
             BugReportTests.Run();
+            LogTextTests.Run();
 
             if (failures > 0)
             {

@@ -74,7 +74,7 @@ namespace Blazium.Games
         public bool IsOpen { get { return opening || root != null; } }
 
         private const int MaxPictureSide = 1600;
-        private const int LogTail = 64 * 1024;
+        private static long logStart = -1;
 
         private BlaziumPlayerSession session;
         private bool opening;
@@ -669,7 +669,8 @@ namespace Blazium.Games
             {
                 text.Append("\n\n").Append(extra);
             }
-            string log = LogEnd(Application.consoleLogPath);
+            string log = BlaziumLogText.End(Application.consoleLogPath, logStart, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                Environment.MachineName, Environment.UserName, Environment.UserDomainName, SystemInfo.graphicsDeviceName, SystemInfo.processorType);
             if (log.Length > 0)
             {
                 text.Append("\n\n").Append(log);
@@ -677,35 +678,23 @@ namespace Blazium.Games
             return text.ToString();
         }
 
-        // The end of the player's own log file, without the name of the home folder. Phones have no such file.
-        private static string LogEnd(string path)
+        // Marks in the log where the game starts. See BlaziumLogText.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void MarkGameStart()
         {
-            if (string.IsNullOrEmpty(path))
-            {
-                return string.Empty;
-            }
+            logStart = -1;
+            string path = Application.consoleLogPath;
             try
             {
-                using (FileStream file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                if (!string.IsNullOrEmpty(path) && File.Exists(path))
                 {
-                    long start = Math.Max(0L, file.Length - LogTail);
-                    file.Seek(start, SeekOrigin.Begin);
-                    byte[] bytes = new byte[LogTail];
-                    int count = 0;
-                    int read;
-                    while (count < bytes.Length && (read = file.Read(bytes, count, bytes.Length - count)) > 0)
-                    {
-                        count += read;
-                    }
-                    int from = start > 0 ? Array.IndexOf(bytes, (byte)'\n', 0, count) + 1 : 0;
-                    string text = Encoding.UTF8.GetString(bytes, from, count - from);
-                    string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                    return home.Length > 3 ? text.Replace(home, "~").Replace(home.Replace('\\', '/'), "~") : text;
+                    logStart = new FileInfo(path).Length;
+                    Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "{0}", BlaziumLogText.GameStart);
                 }
             }
             catch (Exception)
             {
-                return string.Empty;
+                logStart = -1; // then no log is sent
             }
         }
     }

@@ -78,12 +78,16 @@ namespace UnityEngine
         public static event Action quitting { add { } remove { } }
     }
 
+    public enum LogOption { None, NoStacktrace }
+    public enum RuntimeInitializeLoadType { AfterSceneLoad, BeforeSceneLoad }
+    public sealed class RuntimeInitializeOnLoadMethodAttribute : Attribute { public RuntimeInitializeOnLoadMethodAttribute(RuntimeInitializeLoadType type) { } }
     public enum LogType { Error, Assert, Warning, Log, Exception }
 
     public static class Debug
     {
         public static bool isDebugBuild { get { return false; } }
         public static void Log(object message) { }
+        public static void LogFormat(LogType type, LogOption option, Object context, string format, params object[] args) { }
         public static void LogWarning(object message) { }
         public static void LogError(object message) { }
     }
