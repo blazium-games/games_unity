@@ -17,6 +17,7 @@ namespace Blazium.Games.Tests
             copy.Method = request.Method;
             copy.Url = request.Url;
             copy.Body = request.Body;
+            copy.Data = request.Data;
             foreach (KeyValuePair<string, string> h in request.Headers)
             {
                 copy.Headers[h.Key] = h.Value;
@@ -216,6 +217,9 @@ namespace Blazium.Games.Tests
             ErrorReportTests.Run();
             MetricTests.Run();
             RemoteConfigTests.Run();
+            BugReportTests.Run();
+            LogTextTests.Run();
+            FormLayoutTests.Run();
 
             if (failures > 0)
             {

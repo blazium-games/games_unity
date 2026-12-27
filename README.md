@@ -4,11 +4,34 @@ Unity package for [Blazium Games](https://blazium.games), a game publishing plat
 
 ## Install
 
-Download `com.blazium.games-<version>.tgz` from [Releases](https://github.com/blazium-games/games_unity/releases) and use Package Manager (**Add package from tarball**). The package includes `blazium_api64.dll`, `blazium_api64.lib`, and `libblazium_api.so` from the [sdk-v2.4.8](https://github.com/blazium-games/games_sdk/releases/tag/sdk-v2.4.8) redistributables, under `Plugins/x86_64`. The libraries have their own terms, the [SDK agreement](https://github.com/blazium-games/games_sdk/blob/main/SDK_AGREEMENT.txt). Put `game.blaze` beside the built player. Add one `BlaziumTick`. Do not also call `RunCallbacks` every frame, and do not call `BlaziumApi.Init` and `BlaziumGameServer.Init` in the same process. macOS has no player library. On Linux the library supports x86-64 systems with glibc 2.28 and the libstdc++ of GCC 8, or newer. Debian 10, Ubuntu 20.04 and RHEL 8 are the oldest that have both.
+Download `com.blazium.games-<version>.tgz` from [Releases](https://github.com/blazium-games/games_unity/releases) and use Package Manager (**Add package from tarball**). The package includes `blazium_api64.dll`, `blazium_api64.lib`, and `libblazium_api.so` from the [sdk-v2.4.9](https://github.com/blazium-games/games_sdk/releases/tag/sdk-v2.4.9) redistributables, under `Plugins/x86_64`. The libraries have their own terms, the [SDK agreement](https://github.com/blazium-games/games_sdk/blob/main/SDK_AGREEMENT.txt). Put `game.blaze` beside the built player. Add one `BlaziumTick`. Do not also call `RunCallbacks` every frame, and do not call `BlaziumApi.Init` and `BlaziumGameServer.Init` in the same process. macOS has no player library. On Linux the library supports x86-64 systems with glibc 2.28 and the libstdc++ of GCC 8, or newer. Debian 10, Ubuntu 20.04 and RHEL 8 are the oldest that have both.
 
 The public `ReportBug` method sends the in-game report. An empty build id and an empty screenshot path omit those parts. A screenshot must be a PNG, JPEG or WebP of up to 32 MiB, or 2 MiB in the browser, where it is sent to the play page. If it cannot be read or sent, the report goes without it and the returned JSON has `screenshot_missing` with the reason. The launcher also checks that the path belongs to the game.
 
 The long guide is [Engines](https://docs.blazium.games/docs/engines).
+
+## Bug report form
+
+Put **Blazium > Bug Report Form** on one object of the first scene, enter the game uid and the id of this build, and open it from your menu:
+
+```csharp
+bugForm.Open("last checkpoint: bridge");
+```
+
+The form takes a picture of the game before it opens, and shows it. The picture and the technical details (scene, time, engine, operating system and its version, window size, language, last log lines and your text) are only sent when the player ticks them. Nothing is sent before the player presses Send. It works with mouse, touch, keyboard and gamepad, and with the old and the new input system. Of the log, only lines from the first scene on are sent, at most 64 KiB. The package marks that place with one line in the log, because Unity writes folders of the player and the graphics card above it. In the lines after it the form removes the names of the computer and the user, home folders, IDs, network and email addresses, the options of web addresses, and what looks like a token or a password. It cannot know every format, so do not log passwords or personal data. The game time stands still while it is open. Colors, font and texts are fields of the component, and `Translate` can translate each text. When you give a text to `Open`, the checkbox shows `DetailsNoteText`, which also names the note from the game. The form needs the packages Unity UI, Screen Capture and Image Conversion. Without them the rest of this package still works.
+
+For a form of your own, use the same sender:
+
+```csharp
+BlaziumBugReports.Configure(gameUid, buildId, session);   // session only for BlaziumPlayerSession
+var result = new BlaziumBugResult();
+yield return BlaziumBugReports.Send(new BlaziumBugReport { Message = text, ClientVersion = Application.version }, result);
+```
+
+- `Sent` means the service stored it. `Failed` means it did not, and `Error` says why. Send the same text again to try once more: it is the same report and can never become two tickets.
+- `Saved` means there was no connection. The report waits in the game's data folder and is sent at the next start, after a sign-in or after a report that went through. At most five reports wait, for seven days, with a picture of up to 2 MiB. A player's report is only sent for that player. `BlaziumTick` or the form does this, and `ClearSaved()` deletes them.
+- An account that may not send reports sees the reason. Its report is not kept and not sent as a guest's.
+- Nothing is kept in a browser, or when the player signed in through the Blazium launcher. The launcher takes no report id yet, so there a second try can become a second ticket if the first one did arrive.
 
 ## Scripted API
 

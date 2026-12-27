@@ -13,6 +13,8 @@
   <ItemGroup>
     <Compile Include="..\..\Runtime\*.cs" />
     <Compile Include="..\..\Samples~\**\*.cs" />
+    <Compile Include="..\..\Runtime\UI\*.cs" />
     <Compile Include="UnityStandIns.cs" />
+    <Compile Include="UnityUiStandIns.cs" />
   </ItemGroup>
 </Project>

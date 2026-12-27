@@ -1,0 +1,19 @@
+{
+  "name": "BlaziumGames.UI",
+  "rootNamespace": "Blazium.Games",
+  "references": ["BlaziumGames", "UnityEngine.UI", "Unity.InputSystem"],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": ["BLAZIUM_UGUI", "BLAZIUM_SCREENCAPTURE", "BLAZIUM_IMAGECONVERSION"],
+  "versionDefines": [
+    { "name": "com.unity.ugui", "expression": "", "define": "BLAZIUM_UGUI" },
+    { "name": "com.unity.modules.screencapture", "expression": "", "define": "BLAZIUM_SCREENCAPTURE" },
+    { "name": "com.unity.modules.imageconversion", "expression": "", "define": "BLAZIUM_IMAGECONVERSION" },
+    { "name": "com.unity.inputsystem", "expression": "1.0.0", "define": "BLAZIUM_INPUT_SYSTEM" }
+  ],
+  "noEngineReferences": false
+}

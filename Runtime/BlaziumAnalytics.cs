@@ -61,6 +61,9 @@ namespace Blazium.Games
             sessionWanted = false;
         }
 
+        internal static bool SessionAgreed { get { return sender != null && sender.SessionAgreed; } }
+        internal static string AgreedSession { get { return sender != null ? sender.AgreedSession : string.Empty; } }
+
         // BlaziumTick calls it each frame.
         internal static void Tick()
         {
@@ -70,6 +73,7 @@ namespace Blazium.Games
             }
             BlaziumErrors.Tick();
             BlaziumMetrics.Tick();
+            BlaziumBugReports.Tick();
             BlaziumRemoteConfig.Tick();
         }
 

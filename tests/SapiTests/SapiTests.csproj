@@ -19,5 +19,8 @@
     <Compile Include="ErrorReportTests.cs" />
     <Compile Include="MetricTests.cs" />
     <Compile Include="RemoteConfigTests.cs" />
+    <Compile Include="BugReportTests.cs" />
+    <Compile Include="LogTextTests.cs" />
+    <Compile Include="FormLayoutTests.cs" />
   </ItemGroup>
 </Project>
