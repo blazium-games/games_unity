@@ -27,6 +27,7 @@ namespace Blazium.Games.Tests
             try
             {
                 Phone();
+                Group();
                 Page();
             }
             finally
@@ -134,6 +135,148 @@ namespace Blazium.Games.Tests
             Reply(200, "<html>hotel</html>");
             BlaziumRemoteConfig.Fetch();
             Check(!LastUrl().Contains("rollout_key") && !LastUrl().Contains("new_player") && BlaziumRemoteConfig.GetNumber("gold") == 50, "nothing about the player after a refusal");
+        }
+
+        private const string Normal = "{\"data\":{\"version\":\"3\",\"player_groups\":true,\"values\":{\"gold\":50}}}";
+        private const string Special = "{\"data\":{\"version\":\"3\",\"player_groups\":true,\"values\":{\"gold\":70},\"experiments\":[{\"experiment_id\":\"vip\",\"experiment_variant\":\"b\"}]}}";
+
+        private static BlaziumPlayerSession SignIn(string user, FakeTransport login, string gameUid = "game-1", string api = "https://api.test")
+        {
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            BlaziumPlayerSession session = new BlaziumPlayerSession(login, gameUid);
+            session.ApiBase = api;
+            login.Replies.Enqueue(FakeTransport.Reply(200, "{\"user_uid\":\"" + user + "\"}"));
+            TestModeTests.Finish(session.Restore(PlayerSessionTests.Jwt(user, now, now + 100000, "t")));
+            Check(session.LoggedOn && session.UserUid == user, "signed in: " + session.Error);
+            login.Replies.Clear();
+            login.Sent.Clear();
+            return session;
+        }
+
+        private static void Token(FakeTransport login, string token)
+        {
+            login.Replies.Enqueue(FakeTransport.Reply(200, "{\"data\":{\"token\":\"" + token + "\",\"expires_in\":600}}"));
+        }
+
+        private static string LastAuth()
+        {
+            string value;
+            return service.Sent[service.Sent.Count - 1].Headers.TryGetValue("Authorization", out value) ? value : string.Empty;
+        }
+
+        // The settings of a player's group.
+        private static void Group()
+        {
+            Directory.Delete(folder, true);
+            BlaziumPlayerSession.Current = null;
+            BlaziumEventSender sender = Start();
+            BlaziumAnalytics.SetConsent(true, true, true, true);
+            FakeTransport login = new FakeTransport();
+
+            // A guest gets the normal value and no token is asked for.
+            Reply(200, Normal);
+            BlaziumRemoteConfig.Fetch();
+            Check(BlaziumRemoteConfig.GetNumber("gold") == 50 && LastAuth().Length == 0, "a guest gets the normal value");
+
+            // A sign-in asks again by itself. The normal value stays in the file.
+            BlaziumPlayerSession session = SignIn("u-1", login);
+            Token(login, "one");
+            Reply(200, Special);
+            updates = 0;
+            uptime++;
+            BlaziumAnalytics.Tick();
+            Check(BlaziumRemoteConfig.GetNumber("gold") == 70 && LastAuth() == "Bearer one" && updates == 1, "a member gets the value of the group");
+            Check(login.Sent.Count == 1 && login.Sent[0].Body.Contains("\"events\"") && sender.ConfigState().Contains("vip"), "with an events token");
+            Check(Saved().Contains("\"gold\":50") && !Saved().Contains("70") && !Saved().Contains("vip") && !Saved().Contains("one") && !Saved().Contains("u-1"), "nothing of the group is saved: " + Saved());
+
+            // No network and an unchanged answer keep it.
+            foreach (int status in new[] { 304, 0 })
+            {
+                uptime += 300;
+                Reply(status, string.Empty);
+                BlaziumAnalytics.Tick();
+                Check(BlaziumRemoteConfig.GetNumber("gold") == 70, "the value stays after " + status);
+            }
+
+            // Signing out ends it at once, before any answer.
+            TestModeTests.Finish(session.Logout());
+            Check(BlaziumRemoteConfig.GetNumber("gold") == 50 && !sender.ConfigState().Contains("vip"), "signing out ends it at once");
+            Reply(200, Normal);
+            BlaziumAnalytics.Tick();
+            Check(LastAuth().Length == 0 && BlaziumRemoteConfig.GetNumber("gold") == 50, "nobody is signed in");
+
+            // Somebody else signs in while the token is on its way.
+            login = new FakeTransport();
+            session = SignIn("u-1", login);
+            int sent = service.Sent.Count;
+            FakeTransport other = new FakeTransport();
+            IEnumerator slow = null;
+            Action<IEnumerator> run = BlaziumApi.RunConnect;
+            BlaziumApi.RunConnect = delegate (IEnumerator routine) { slow = routine; };
+            BlaziumAnalytics.Tick();
+            BlaziumApi.RunConnect = run;
+            slow.MoveNext(); // it waits for the token now
+            Token(login, "late");
+            IEnumerator wait = slow.Current as IEnumerator;
+            SignIn("u-2", other);
+            TestModeTests.Finish(wait);
+            Token(other, "two");
+            Reply(200, Special);
+            TestModeTests.Finish(slow);
+            Check(service.Sent.Count == sent, "a late token is not used");
+            uptime++;
+            BlaziumAnalytics.Tick();
+            Check(LastAuth() == "Bearer two" && BlaziumRemoteConfig.GetNumber("gold") == 70, "the new player is asked for: " + LastAuth());
+
+            // A refusal ends it at once, on the disk too, and nothing is asked with a token again.
+            BlaziumAnalytics.SetConsent(false, false, false, false);
+            Check(BlaziumRemoteConfig.GetNumber("gold") == 50 && !Saved().Contains("vip"), "a refusal ends it");
+            other.Sent.Clear();
+            Reply(200, Normal);
+            BlaziumRemoteConfig.Fetch();
+            Check(other.Sent.Count == 0 && LastAuth().Length == 0 && !LastUrl().Contains("rollout_key"), "no token after a refusal");
+
+            // The next start: the note is saved, so the first question carries the token.
+            BlaziumAnalytics.SetConsent(true, true, true, true);
+            Start();
+            Token(other, "three");
+            Reply(200, Special);
+            BlaziumRemoteConfig.Fetch();
+            Check(service.Sent.Count == 1 && LastAuth().StartsWith("Bearer ", StringComparison.Ordinal) && BlaziumRemoteConfig.GetNumber("gold") == 70, "one question at the next start");
+
+            // No token: the normal value. The first answer arrives and the second does not: the normal value too.
+            Directory.Delete(folder, true);
+            login = new FakeTransport();
+            SignIn("u-3", login);
+            Start();
+            BlaziumAnalytics.SetConsent(true, true, true, true);
+            login.Replies.Enqueue(FakeTransport.Reply(403, "{\"error\":{\"code\":4030}}"));
+            Reply(200, Normal);
+            Reply(200, Normal);
+            BlaziumRemoteConfig.Fetch();
+            Check(service.Sent.Count == 2 && LastAuth().Length == 0 && BlaziumRemoteConfig.GetNumber("gold") == 50, "without a token the normal value");
+            Directory.Delete(folder, true);
+            Start();
+            BlaziumAnalytics.SetConsent(true, true, true, true);
+            Token(login, "four");
+            Reply(200, Normal);
+            Reply(0, string.Empty);
+            BlaziumRemoteConfig.Fetch();
+            Check(service.Sent.Count == 2 && BlaziumRemoteConfig.GetNumber("gold") == 50, "the normal value when the second answer is missing");
+
+            // A game without such values, another game's sign-in and another address: no token.
+            foreach (string what in new[] { "plain", "game", "address" })
+            {
+                Directory.Delete(folder, true);
+                login = new FakeTransport();
+                SignIn("u-4", login, what == "game" ? "game-2" : "game-1", what == "address" ? "https://other.test" : "https://api.test");
+                Start();
+                BlaziumAnalytics.SetConsent(true, true, true, true);
+                Reply(200, what == "plain" ? Answer : Normal);
+                BlaziumRemoteConfig.Fetch();
+                Check(login.Sent.Count == 0 && service.Sent.Count == 1 && BlaziumRemoteConfig.GetNumber("gold") == 50, "no token for " + what);
+            }
+            BlaziumPlayerSession.Current = null;
         }
 
         private static void Page()

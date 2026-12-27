@@ -77,6 +77,15 @@ namespace Blazium.Games
             BlaziumRemoteConfig.Tick();
         }
 
+        // Somebody signed in or out.
+        internal static void PlayerChanged()
+        {
+            if (sender != null)
+            {
+                sender.SyncPlayer();
+            }
+        }
+
         internal static string FetchConfig()
         {
             return sender == null ? NotConfigured() : sender.FetchConfig();

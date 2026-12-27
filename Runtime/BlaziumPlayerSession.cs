@@ -930,8 +930,16 @@ namespace Blazium.Games
             SetState(BlaziumSignInState.Failed);
         }
 
+        // The last one that signed somebody in. The settings of a player's group ask it for a token.
+        internal static BlaziumPlayerSession Current;
+
         private void Notify()
         {
+            if (LoggedOn)
+            {
+                Current = this;
+            }
+            BlaziumAnalytics.PlayerChanged();
             Action handler = Changed;
             if (handler != null)
             {
