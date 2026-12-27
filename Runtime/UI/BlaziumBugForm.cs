@@ -41,7 +41,7 @@ namespace Blazium.Games
         public string TitleText = "Report a bug";
         public string HintText = "What happened, and what did you expect?";
         public string PictureText = "Send this picture";
-        public string DetailsText = "Send technical details (scene, system, last log lines)";
+        public string DetailsText = "Send technical details (system, last log lines)";
         public string SendText = "Send";
         public string CancelText = "Cancel";
         public string CloseText = "Close";
@@ -653,12 +653,8 @@ namespace Blazium.Games
         private string Details()
         {
             StringBuilder text = new StringBuilder();
-            text.Append("scene: ").Append(SceneManager.GetActiveScene().name);
-            text.Append("\ntime: ").Append(DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)).Append("Z");
-            text.Append("\nengine: Unity ").Append(Application.unityVersion);
+            text.Append("engine: Unity ").Append(Application.unityVersion);
             text.Append("\nsystem: ").Append(SystemInfo.operatingSystem);
-            text.Append("\nwindow: ").Append(Screen.width).Append(" x ").Append(Screen.height);
-            text.Append("\nlanguage: ").Append(Application.systemLanguage);
             if (extra.Length > 0)
             {
                 text.Append("\n\n").Append(extra);

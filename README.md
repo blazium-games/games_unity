@@ -18,7 +18,7 @@ Put **Blazium > Bug Report Form** on one object of the first scene, enter the ga
 bugForm.Open("last checkpoint: bridge");
 ```
 
-The form takes a picture of the game before it opens, and shows it. The picture and the technical details (scene, system, last log lines and your text) are only sent when the player ticks them. Nothing is sent before the player presses Send. It works with mouse, touch, keyboard and gamepad, and with the old and the new input system. The game time stands still while it is open. Colors, font and texts are fields of the component, and `Translate` can translate each text. The form needs the packages Unity UI, Screen Capture and Image Conversion. Without them the rest of this package still works.
+The form takes a picture of the game before it opens, and shows it. The picture and the technical details (system, last log lines and your text) are only sent when the player ticks them. Nothing is sent before the player presses Send. It works with mouse, touch, keyboard and gamepad, and with the old and the new input system. The game time stands still while it is open. Colors, font and texts are fields of the component, and `Translate` can translate each text. The form needs the packages Unity UI, Screen Capture and Image Conversion. Without them the rest of this package still works.
 
 For a form of your own, use the same sender:
 
