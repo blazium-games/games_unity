@@ -142,4 +142,15 @@ for host in (
         print("jslib hardcodes " + host)
         sys.exit(1)
 
+# The checkbox of the bug report form names the text of the game exactly when that text is sent.
+form = Path("Runtime/UI/BlaziumBugForm.cs").read_text(encoding="utf-8")
+for part in (
+    "last log lines, and a note from the game)\";",
+    "Check(column, extra.Length > 0 ? DetailsNoteText : DetailsText)",
+    "if (extra.Length > 0)\n            {\n                text.Append(\"\\n\\n\").Append(extra);",
+):
+    if part not in form:
+        print("the bug report form does not name the text of the game: " + part)
+        sys.exit(1)
+
 print("unity contract ok")

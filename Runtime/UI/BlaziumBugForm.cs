@@ -42,6 +42,8 @@ namespace Blazium.Games
         public string HintText = "What happened, and what did you expect?";
         public string PictureText = "Send this picture";
         public string DetailsText = "Send technical details (scene, time, engine, system, window size, language, last log lines)";
+        [Tooltip("Shown instead of the text above when Open gets a text of the game.")]
+        public string DetailsNoteText = "Send technical details (scene, time, engine, system, window size, language, last log lines, and a note from the game)";
         public string SendText = "Send";
         public string CancelText = "Cancel";
         public string CloseText = "Close";
@@ -128,7 +130,7 @@ namespace Blazium.Games
         }
 
         // extraDetails is text of your own, such as the last checkpoint. It is only sent when the player
-        // agrees to the technical details.
+        // agrees to the technical details. The checkbox then shows DetailsNoteText.
         public void Open(string extraDetails = "")
         {
             if (IsOpen || !isActiveAndEnabled)
@@ -311,7 +313,7 @@ namespace Blazium.Games
                 sendPicture = Check(column, PictureText);
                 sendPicture.onValueChanged.AddListener(delegate (bool on) { image.color = new Color(1f, 1f, 1f, on ? 1f : 0.25f); });
             }
-            sendDetails = Check(column, DetailsText);
+            sendDetails = Check(column, extra.Length > 0 ? DetailsNoteText : DetailsText);
 
             status = Label(panel, string.Empty, TextSize);
             RectTransform line = status.rectTransform;
