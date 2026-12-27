@@ -41,7 +41,7 @@ namespace Blazium.Games
         public string TitleText = "Report a bug";
         public string HintText = "What happened, and what did you expect?";
         public string PictureText = "Send this picture";
-        public string DetailsText = "Send technical details (scene, system, last log lines)";
+        public string DetailsText = "Send technical details (scene, time, engine, system, window size, language, last log lines)";
         public string SendText = "Send";
         public string CancelText = "Cancel";
         public string CloseText = "Close";
@@ -385,13 +385,17 @@ namespace Blazium.Games
         private Toggle Check(RectTransform parent, string text)
         {
             RectTransform row = Child(parent, "Choice");
-            LayoutElement size = row.gameObject.AddComponent<LayoutElement>();
-            size.minHeight = 44f;
-            size.preferredHeight = TextSize * 2.6f + 8f;
+            row.gameObject.AddComponent<LayoutElement>().minHeight = 44f;
+            HorizontalLayoutGroup parts = row.gameObject.AddComponent<HorizontalLayoutGroup>(); // as high as the text needs
+            parts.spacing = 12f;
+            parts.padding = new RectOffset(0, 0, 4, 4);
+            parts.childAlignment = TextAnchor.MiddleLeft;
+            parts.childControlWidth = parts.childControlHeight = true;
+            parts.childForceExpandWidth = parts.childForceExpandHeight = false;
             row.gameObject.AddComponent<Image>().color = Color.clear; // the whole row can be pressed
             RectTransform box = Child(row, "Box");
-            box.anchorMin = box.anchorMax = box.pivot = new Vector2(0f, 0.5f);
-            box.sizeDelta = new Vector2(28f, 28f);
+            LayoutElement square = box.gameObject.AddComponent<LayoutElement>();
+            square.minWidth = square.preferredWidth = square.minHeight = square.preferredHeight = 28f;
             Image back = box.gameObject.AddComponent<Image>();
             back.color = Color.white;
             RectTransform mark = Child(box, "Mark");
@@ -399,7 +403,7 @@ namespace Blazium.Games
             Image tick = mark.gameObject.AddComponent<Image>();
             tick.color = TextColor;
             Text label = Label(row, text, TextSize);
-            Stretch(label.rectTransform, 40f, 0f, 0f, 0f);
+            label.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
             label.alignment = TextAnchor.MiddleLeft;
             Toggle toggle = row.gameObject.AddComponent<Toggle>();
             toggle.targetGraphic = back;

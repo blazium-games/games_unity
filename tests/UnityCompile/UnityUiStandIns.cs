@@ -11,6 +11,7 @@ namespace UnityEngine
     public enum TextureFormat { RGB24 }
     public enum RenderMode { ScreenSpaceOverlay }
     public enum TextAnchor { MiddleLeft, MiddleCenter }
+    public class RectOffset { public RectOffset(int left, int right, int top, int bottom) { } }
     public enum VerticalWrapMode { Truncate, Overflow }
 
     public sealed class HeaderAttribute : Attribute { public HeaderAttribute(string header) { } }
@@ -199,12 +200,24 @@ namespace UnityEngine.UI
     public class CanvasScaler : MonoBehaviour { public float scaleFactor { get; set; } }
     public class GraphicRaycaster : MonoBehaviour { }
     public class RectMask2D : MonoBehaviour { }
-    public class LayoutElement : MonoBehaviour { public float minHeight { get; set; } public float preferredHeight { get; set; } }
-    public class VerticalLayoutGroup : MonoBehaviour
+    public class LayoutElement : MonoBehaviour
     {
+        public float minWidth { get; set; }
+        public float minHeight { get; set; }
+        public float preferredWidth { get; set; }
+        public float preferredHeight { get; set; }
+        public float flexibleWidth { get; set; }
+    }
+    public class VerticalLayoutGroup : HorizontalOrVerticalLayoutGroup { }
+    public class HorizontalLayoutGroup : HorizontalOrVerticalLayoutGroup { }
+    public abstract class HorizontalOrVerticalLayoutGroup : MonoBehaviour
+    {
+        public RectOffset padding { get; set; }
+        public TextAnchor childAlignment { get; set; }
         public float spacing { get; set; }
         public bool childControlWidth { get; set; }
         public bool childControlHeight { get; set; }
+        public bool childForceExpandWidth { get; set; }
         public bool childForceExpandHeight { get; set; }
     }
     public class ContentSizeFitter : MonoBehaviour
