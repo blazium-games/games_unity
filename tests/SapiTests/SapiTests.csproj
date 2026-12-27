@@ -16,6 +16,8 @@
     <Compile Include="WebHostTests.cs" />
     <Compile Include="TestModeTests.cs" />
     <Compile Include="EventSenderTests.cs" />
+    <Compile Include="PlaySessionTests.cs" />
+    <Compile Include="LibraryTests.cs" />
     <Compile Include="ErrorReportTests.cs" />
     <Compile Include="MetricTests.cs" />
     <Compile Include="RemoteConfigTests.cs" />

@@ -42,6 +42,11 @@ namespace Blazium.Games
             if (result == BlaziumInitResult.OK)
             {
                 BlaziumSession.Current = BlaziumSession.Kind.Client;
+                BlaziumAnalytics.LibraryStarted();
+#if UNITY_2021_3_OR_NEWER
+                // The launcher takes the picture of a bug report only from here or from the temporary folder.
+                BlaziumNative.SetUserDir(UnityEngine.Application.persistentDataPath);
+#endif
             }
             return result;
 #endif

@@ -6,7 +6,14 @@ using System.Collections.Generic;
 
 namespace UnityEngine.SceneManagement
 {
-    public struct Scene { public string name { get { return ""; } } }
+    public struct Scene
+    {
+        public string name { get { return ""; } }
+        public static bool operator ==(Scene a, Scene b) { return true; }
+        public static bool operator !=(Scene a, Scene b) { return false; }
+        public override bool Equals(object other) { return true; }
+        public override int GetHashCode() { return 0; }
+    }
     public static class SceneManager { public static Scene GetActiveScene() { return new Scene(); } }
 }
 

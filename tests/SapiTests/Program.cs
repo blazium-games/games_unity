@@ -118,8 +118,12 @@ namespace Blazium.Games.Tests
             return sapi;
         }
 
-        private static int Main()
+        private static int Main(string[] args)
         {
+            if (args.Length == 1 && args[0] == "--library")
+            {
+                return LibraryTests.Child();
+            }
             const string game = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";
             Check(BlaziumSapi.ValidLogic("score_submit-2"), "valid logic");
             Check(!BlaziumSapi.ValidLogic("Score"), "uppercase refused");
@@ -214,6 +218,8 @@ namespace Blazium.Games.Tests
             WebHostTests.Run();
             TestModeTests.Run();
             EventSenderTests.Run();
+            PlaySessionTests.Run();
+            LibraryTests.Run();
             ErrorReportTests.Run();
             MetricTests.Run();
             RemoteConfigTests.Run();
