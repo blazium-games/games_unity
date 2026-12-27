@@ -395,6 +395,18 @@ namespace Blazium.Games.Tests
             Program.Check(sent.GetProperty("name").GetString() == "ui_action", "screen maps to ui_action");
             Program.Check(sent.GetProperty("fields").GetProperty("screen").GetString() == "inventory", "screen field");
 
+            BlaziumWebHost.SetUsageFromWindowV2(true, "Dock \"A\"");
+            var windowChoice = Sent(host, "analytics.setConsentFromWindow");
+            Program.Check(windowChoice.GetProperty("usage").GetBoolean() &&
+                windowChoice.GetProperty("text_version").GetInt32() == 2 &&
+                windowChoice.GetProperty("scene").GetString() == "Dock \"A\"", "explicit window grants usage with a scene");
+            BlaziumWebHost.SetPlayScene("Floor\n2");
+            Program.Check(Sent(host, "analytics.setScene").GetProperty("scene").GetString() == "Floor\n2", "changed scene");
+            BlaziumWebHost.SetUsageFromWindowV2(false, "ignored");
+            var noUsage = Sent(host, "analytics.setConsentFromWindow");
+            Program.Check(!noUsage.GetProperty("usage").GetBoolean() &&
+                noUsage.GetProperty("scene").GetString() == "", "no scene on decline");
+
             // The page reads only "analytics"; without it a yes counts as a refusal.
             BlaziumAnalytics.SetConsent(true, true, true, true);
             Program.Check(Sent(host, "analytics.setConsent").GetProperty("analytics").GetBoolean(), "consent given");

@@ -407,6 +407,22 @@ namespace Blazium.Games
             return Fail("NOT_SUPPORTED", name + " is not available in the browser");
         }
 
+        // Only the window displaying version 2 of the usage text may call this.
+        // Never infer the answer from an ordinary SetConsent or a saved analytics flag.
+        public static string SetUsageFromWindowV2(bool usage, string scene)
+        {
+            string choice = usage ? "true" : "false";
+            string current = usage ? Esc(scene) : string.Empty;
+            return HostOnly("analytics.setConsentFromWindow",
+                "{\"text_version\":2,\"usage\":" + choice + ",\"scene\":\"" + current + "\"}");
+        }
+
+        // Use a level label, never the player's input. The SDK ignores it without a session.
+        public static string SetPlayScene(string scene)
+        {
+            return HostOnly("analytics.setScene", "{\"scene\":\"" + Esc(scene) + "\"}");
+        }
+
         internal static string Player(string method, string paramsJson)
         {
             return HostOnly(method, string.IsNullOrEmpty(paramsJson) ? "{}" : paramsJson);
