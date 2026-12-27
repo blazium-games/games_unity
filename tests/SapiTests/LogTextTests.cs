@@ -26,7 +26,7 @@ namespace Blazium.Games.Tests
             "Loaded Assets/Maps/Level_03.unity in 0.047 s";
         private const string Later =
             "\nsaved C:\\Homes\\ann.lee\\save.dat for Ann Lee on anns-desk\n" +
-            "copied D:\\Users\\ann.lee\\a.dat to /home/annlee/a.dat and /Users/ann lee/b.dat\n" +
+            "copied E:\\Users\\ann.lee\\a.dat to /home/annlee/a.dat and /users/ann lee/b.dat\n" +
             "GET https://example.test/v1/me?access_token=opensesame&x=1\n" +
             "Authorization: Bearer opensesame1234\n" +
             "session eyJhbGciOiJub25lIn0.eyJzdWIiOiJhbm4ifQ.opensesame\n" +
