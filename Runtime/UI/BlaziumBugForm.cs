@@ -90,6 +90,8 @@ namespace Blazium.Games
         private RectTransform panel;
         private RectTransform fields;
         private RectTransform column;
+        private RectTransform scrollTrack;
+        private bool showingEmptyHint;
         private LayoutElement messageRow;
         private InputField message;
         private string typed = string.Empty;
@@ -293,6 +295,7 @@ namespace Blazium.Games
             scroll.content = column;
             scroll.horizontal = false;
             scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 24f;
 
             Label(column, TitleText, TextSize + 6);
             BuildMessage(column);
@@ -300,7 +303,7 @@ namespace Blazium.Games
             if (picture != null)
             {
                 RectTransform holder = Child(column, "Picture");
-                holder.gameObject.AddComponent<LayoutElement>().preferredHeight = 140f;
+                holder.gameObject.AddComponent<LayoutElement>().preferredHeight = BlaziumFormLayout.PictureHeight;
                 RectTransform view = Child(holder, "Image");
                 Stretch(view, 0f, 0f, 0f, 0f);
                 RawImage image = view.gameObject.AddComponent<RawImage>();
@@ -314,6 +317,7 @@ namespace Blazium.Games
             }
             sendDetails = Check(column, extra.Length > 0 ? DetailsNoteText : DetailsText);
 
+            showingEmptyHint = false;
             status = Label(panel, string.Empty, TextSize);
             status.resizeTextForBestFit = true;
             status.resizeTextMinSize = 10;
@@ -321,10 +325,32 @@ namespace Blazium.Games
             cancel = PushButton(CancelText, Close);
             send = PushButton(SendText, Send);
 
+            BuildScrollBar(scroll);
             Link();
             layout = new BlaziumFormLayout();
             Fit();
             Select(message);
+        }
+
+        // Keep the indicator in the panel margin so it never covers a label.
+        // ScrollRect shows it only when there is content outside the viewport.
+        private void BuildScrollBar(ScrollRect scroll)
+        {
+            scrollTrack = Child(panel, "Scroll");
+            scrollTrack.gameObject.AddComponent<Image>().color = FieldColor;
+            RectTransform thumb = Child(scrollTrack, "Handle");
+            Stretch(thumb, 0f, 0f, 0f, 0f);
+            Image handle = thumb.gameObject.AddComponent<Image>();
+            handle.color = new Color(TextColor.r, TextColor.g, TextColor.b, 0.72f);
+            Scrollbar bar = scrollTrack.gameObject.AddComponent<Scrollbar>();
+            bar.targetGraphic = handle;
+            bar.handleRect = thumb;
+            bar.direction = Scrollbar.Direction.BottomToTop;
+            // A pointer press selects the track. Keep Back and keyboard navigation inside the form.
+            Relay(scrollTrack.gameObject);
+            Go(bar, sendDetails, send, sendDetails, send);
+            scroll.verticalScrollbar = bar;
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
         }
 
         private void BuildMessage(RectTransform parent)
@@ -364,6 +390,11 @@ namespace Blazium.Games
                 if (!message.wasCanceled)
                 {
                     typed = now;
+                    if (showingEmptyHint && !string.IsNullOrWhiteSpace(now))
+                    {
+                        status.text = string.Empty;
+                        showingEmptyHint = false;
+                    }
                 }
             });
             message.onEndEdit.AddListener(delegate
@@ -523,6 +554,10 @@ namespace Blazium.Games
             float side = layout.Side;
             float top = side + layout.ButtonHeight;
             Stretch(fields, side, side, side, layout.Bottom);
+            scrollTrack.anchorMin = new Vector2(1f, 0f);
+            scrollTrack.anchorMax = Vector2.one;
+            scrollTrack.offsetMin = new Vector2(-side * 0.75f, layout.Bottom);
+            scrollTrack.offsetMax = new Vector2(-side * 0.25f, -side);
             messageRow.preferredHeight = layout.MessageHeight;
             float left = layout.Low ? 0.44f : 0f;
             float middle = layout.Low ? 0.72f : 0.5f;
@@ -603,7 +638,8 @@ namespace Blazium.Games
             {
                 return;
             }
-            if (message.text.Trim().Length == 0)
+            showingEmptyHint = string.IsNullOrWhiteSpace(message.text);
+            if (showingEmptyHint)
             {
                 status.text = Tr(HintText);
                 Select(message);
@@ -660,6 +696,7 @@ namespace Blazium.Games
             string text = Tr(result.State == BlaziumBugState.Sent ? SentText : SavedText);
             status.text = result.ScreenshotMissing.Length > 0 ? text + "\n" + Tr(NoPictureText) : text;
             fields.gameObject.SetActive(false);
+            scrollTrack.gameObject.SetActive(false);
             Place();
             send.gameObject.SetActive(false);
             cancel.GetComponentInChildren<Text>().text = Tr(CloseText);
