@@ -231,3 +231,7 @@ A push to `master` publishes the UPM tarball. A `templates-*` tag is the engine 
 ## License
 
 Licensed under the MIT License — see [LICENSE](LICENSE).
+
+### Lobby chat in browser games
+
+If your game sends chat through the page SDK, subscribe to `BlaziumWebHost.LobbyChatRejected` and unsubscribe when leaving the screen. The callback receives JSON with `request_id`, `code` and `message` on the next callback tick. A successful send only means the message went to the socket. A later `CHAT_REJECTED` leaves the player in the lobby. The page SDK must support `lobby.chat_rejected`. Existing `HostEvent` listeners still receive events, including the raw `lobby.message`. Handle the refusal once. The native lobby wrapper has no chat send method.

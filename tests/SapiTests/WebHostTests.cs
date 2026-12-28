@@ -573,8 +573,31 @@ namespace Blazium.Games.Tests
 
         private static void Events(FakeWebHost host)
         {
+            const string rejection = "{\"request_id\":\"32\",\"code\":\"CHAT_REJECTED\",\"message\":\"Chat disabled\"}";
+            int count = 0;
+            System.Action<string> refused = json =>
+            {
+                count++;
+                Program.Check(json == rejection, "chat refusal keeps the server detail");
+            };
+            BlaziumWebHost.LobbyChatRejected += refused;
+            BlaziumWebHost.PushEvent("lobby.message", "{}");
+            BlaziumWebHost.PushEvent("lobby.chat_rejected", rejection);
+            Program.Check(count == 0, "chat callback waits for the tick");
+            BlaziumApi.RunCallbacks();
+            Program.Check(count == 1, "chat callback works without a generic listener");
             string seen = string.Empty;
             BlaziumWebHost.HostEvent += delegate (string name, string json) { seen = name + json; };
+            BlaziumApi.RunCallbacks();
+            Program.Check(seen == "lobby.message{}" && count == 1, "late listener still gets unrelated events");
+            BlaziumWebHost.PushEvent("lobby.message", "{\"ok\":false}");
+            BlaziumWebHost.PushEvent("lobby.chat_rejected", rejection);
+            BlaziumApi.RunCallbacks();
+            Program.Check(count == 2 && seen == "lobby.chat_rejected" + rejection, "legacy listener keeps its events");
+            BlaziumWebHost.LobbyChatRejected -= refused;
+            BlaziumWebHost.PushEvent("lobby.chat_rejected", rejection);
+            BlaziumApi.RunCallbacks();
+            Program.Check(count == 2, "removed chat callback stays removed");
             BlaziumWebHost.PushEvent("auth.changed", "{\"signed_in\":true}");
             BlaziumApi.RunCallbacks();
             Program.Check(seen == "auth.changed{\"signed_in\":true}", "tick drains host events");

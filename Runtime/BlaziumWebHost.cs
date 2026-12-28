@@ -45,6 +45,9 @@ namespace Blazium.Games
 
         public static event Action<string, string> HostEvent;
 
+        // The JSON identifies the chat request. The player remains in the lobby.
+        public static event Action<string> LobbyChatRejected;
+
         // The page answers after a call has returned, so the call returns TIMEOUT. The answer comes here
         // with the page's method name, such as "player.event". It is raised from BlaziumApi.RunCallbacks.
         public static event Action<string, string> HostReply;
@@ -110,6 +113,7 @@ namespace Blazium.Games
             launch = null;
             ForgetReplies();
             HostEvent = null;
+            LobbyChatRejected = null;
             HostReply = null;
             BlaziumSession.Current = BlaziumSession.Kind.None;
         }
@@ -160,7 +164,33 @@ namespace Blazium.Games
 #if UNITY_WEBGL && !UNITY_EDITOR
             EnsureListen();
 #endif
-            Drain(pending, HostEvent);
+            var hostEvent = HostEvent;
+            var rejected = LobbyChatRejected;
+            if (rejected == null)
+            {
+                Drain(pending, hostEvent);
+            }
+            else if (hostEvent == null)
+            {
+                // Keep unrelated events for a listener registered on a later tick.
+                var batch = pending.FindAll(item => item.Name == "lobby.chat_rejected");
+                pending.RemoveAll(item => item.Name == "lobby.chat_rejected");
+                foreach (var item in batch)
+                {
+                    rejected(item.Json);
+                }
+            }
+            else
+            {
+                Drain(pending, (name, json) =>
+                {
+                    if (name == "lobby.chat_rejected")
+                    {
+                        rejected(json);
+                    }
+                    hostEvent(name, json);
+                });
+            }
             Drain(replies, HostReply);
         }
 
