@@ -23,14 +23,20 @@ namespace Blazium.Games
             @"command ?line|metadata set|computer ?(name)?[""']?\s*[:=]|\buser[""']?\s*[:=]|user ?(name|id)[""']?\s*[:=]|(machine|device|login|account|operating ?system) ?id" +
             @"|\bcpu\b.{0,20}[:=]|\bgpu\b.{0,20}[:=]|processor|microcode|adapter|graphics card|driver ?(version|date)|direct3d|^\s*(version|renderer|vendor|vram|driver|physical device)\s*:|physical device", Options);
 
+        // The value of a start option without "=", such as --password abc, also as an item of a printed list. Not the next option.
+        private static readonly Regex StartOption =
+            new Regex(@"((?:^|[^\w\-])--?(?:[a-z0-9]+[_\-])*(?:password|passwd|passphrase|pwd|secret|token|key|credentials?|cookie|otp)[""']?(?:[ \t]*[=,][ \t]*|[ \t]+))" +
+                @"(?:""[^""\r\n]*""|'[^'\r\n]*'|-?[^\s""',\-][^\s""',]*)", Options);
+
+        // They name nobody, and stand in "user://" and "/root/Main".
+        private static readonly string[] NoNames = { "root", "user", "localhost" };
+
         // The first group stays.
         private static readonly Regex[] Values =
         {
             // The options of an address. A name can hold spaces, so up to the end.
             new Regex(@"(\?)[\w.%-]+=[^""\r\n]*", Options),
-            // The value of a start option without "=", such as --password abc, also as an item of a printed list. Not the next option.
-            new Regex(@"((?:^|[^\w\-])--?(?:[a-z0-9]+[_\-])*(?:password|passwd|passphrase|pwd|secret|token|key|credentials?|cookie|otp)[""']?(?:[ \t]*[=,][ \t]*|[ \t]+))" +
-                @"(?:""[^""\r\n]*""|'[^'\r\n]*'|-?[^\s""',\-][^\s""',]*)", Options),
+            StartOption,
             new Regex(@"((?:secret|password|passwd|pwd|passphrase)[""']?\s*[:=]\s*[""']?)[^""'&;\r\n]+", Options),
             new Regex(@"((?:token|key|auth\w*|session(?:_?id)?|ticket|credentials?|cookie|signature|\bsig|nonce)[""']?\s*[:=]\s*[""']?)(?:(?:bearer|basic)\s+)?[^\s""',;&]+", Options),
             new Regex(@"(\b(?:bearer|basic)\s+)[\w\-.~+/=]{8,}", Options),
@@ -113,6 +119,61 @@ namespace Blazium.Games
                 kept.Append(line).Append('\n');
             }
             return kept.ToString().Trim('\n');
+        }
+
+        // For a log that the game itself hands over: only the names of the user and the computer, the home folder, and
+        // the values of start options. Every line stays, and so do ordinary words.
+        internal static string CleanNames(string text)
+        {
+            string home = Ask(() => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+            return CleanNames(text, home, Ask(() => Environment.MachineName), Ask(() => Environment.UserName), Ask(() => Environment.UserDomainName));
+        }
+
+        internal static string CleanNames(string text, string home, params string[] names)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return string.Empty;
+            }
+            text = StartOption.Replace(text, "$1...");
+            List<string> words = new List<string>(names);
+            string slashes = (home ?? string.Empty).Trim().Replace('\\', '/').TrimEnd('/');
+            int last = slashes.LastIndexOf('/');
+            if (last > 0)
+            {
+                // Not a folder right below the root, such as "/root". A path in JSON has every backslash twice.
+                text = Regex.Replace(text, Regex.Escape(slashes).Replace("/", @"[\\/]+") + @"(?![\p{L}\p{N}])", "~", Options);
+                // "Data" is the home folder of a sandboxed game on a Mac.
+                if (slashes.Substring(last + 1) != "Data")
+                {
+                    words.Add(slashes.Substring(last + 1));
+                }
+            }
+            // The longest first, so that "sam-pc" goes before "sam".
+            words.Sort((a, b) => (b ?? string.Empty).Length.CompareTo((a ?? string.Empty).Length));
+            foreach (string known in words)
+            {
+                string word = (known ?? string.Empty).Trim();
+                if (word.Length > 1 && Array.IndexOf(NoNames, word.ToLowerInvariant()) < 0)
+                {
+                    // A name of two letters only in the same capitals: it is part of too many texts.
+                    text = Regex.Replace(text, @"(?<![\p{L}\p{N}])" + Regex.Escape(word) + @"(?![\p{L}\p{N}])", "...", word.Length == 2 ? RegexOptions.CultureInvariant : Options);
+                }
+            }
+            return text;
+        }
+
+        // Some platforms refuse to answer.
+        private static string Ask(Func<string> question)
+        {
+            try
+            {
+                return question();
+            }
+            catch (Exception)
+            {
+                return string.Empty;
+            }
         }
 
         // The place after the first mark, or -1.

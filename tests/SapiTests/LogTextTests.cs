@@ -97,6 +97,28 @@ namespace Blazium.Games.Tests
                     text = BlaziumLogText.Clean(options[at, 0], null, "al");
                     Program.Check(text == options[at, 1], "a start option: " + options[at, 0] + " became " + text);
                 }
+
+                // A log that the game itself hands over keeps its lines and ordinary words.
+                string[,] own =
+                {
+                    { "Hello marigold, on Mari-Desktop.", "Hello ..., on ...." },
+                    { "marigolds grow, Marigold_2 too", "marigolds grow, ..._2 too" },
+                    { "/root/Main user://logs/game.log localhost", "/root/Main user://logs/game.log localhost" },
+                    { "al sent x to Al, also AL and pal", "... sent x to Al, also AL and pal" },
+                    { "open D:\\Profiles\\Mari Gold\\save.dat", "open ~\\save.dat" },
+                    { "open d:/profiles/mari gold/save.dat", "open ~/save.dat" },
+                    { "{\"p\":\"D:\\\\Profiles\\\\Mari Gold\\\\x\"}", "{\"p\":\"~\\\\x\"}" },
+                    { "D:/Profiles/Marigolden/x", "D:/Profiles/Marigolden/x" },
+                    { "Mari Gold is here", "... is here" },
+                    { "game --password hunter2 --level 3", "game --password ... --level 3" },
+                    { "cpu: 9, userId: 5, door 3", "cpu: 9, userId: 5, door 3" },
+                };
+                for (int at = 0; at < own.GetLength(0); at++)
+                {
+                    text = BlaziumLogText.CleanNames(own[at, 0], "D:\\Profiles\\Mari Gold", "Marigold", "al", "x", "MARI-DESKTOP", "root", "user", "localhost", null);
+                    Program.Check(text == own[at, 1], "a log of the game: " + own[at, 0] + " became " + text);
+                }
+                Program.Check(BlaziumLogText.CleanNames(null).Length == 0 && BlaziumLogText.CleanNames("no file /root/a", "/root") == "no file /root/a", "a log of the game: nothing, and a home folder below the root");
             }
             finally
             {

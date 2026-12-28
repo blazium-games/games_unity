@@ -454,6 +454,7 @@ namespace Blazium.Games
             {
                 log = log.Replace(token, "[removed]");
             }
+            log = BlaziumLogText.CleanNames(log);
             byte[] bytes = Encoding.UTF8.GetBytes(log);
             if (bytes.Length <= MaxLog)
             {
