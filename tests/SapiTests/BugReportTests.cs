@@ -105,6 +105,8 @@ namespace Blazium.Games.Tests
             Program.Check(Send("m", 201, "{\"data\":{\"bug_uid\":\"bug-3\"}}", big).ScreenshotMissing.Length > 0, "bug: a guest's picture has 2 MiB");
             Send("m", 201, "{\"data\":{\"bug_uid\":\"bug-4\"}}", null, "first line\n" + new string('y', BlaziumBugReports.MaxLog - 20) + "\nlast line");
             Program.Check(Body().Contains("last line") && !Body().Contains("first line"), "bug: the end of a long log is sent");
+            Send("m", 201, "{\"data\":{\"bug_uid\":\"bug-5\"}}", null, "started with --password hunter2 --level 3");
+            Program.Check(Body().Contains("started with --password ... --level 3") && !Body().Contains("hunter2"), "bug: a log of the game is cleaned");
         }
 
         private static void PlayerAndSecondTry()

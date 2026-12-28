@@ -129,6 +129,7 @@ namespace Blazium.Games
 #endif
             string missing;
             string picture = BlaziumScreenshot.Check(screenshotPath, web, out missing);
+            logText = BlaziumLogText.CleanNames(logText);
             string json = "{\"message\":\"" + BlaziumWebHost.Q(message) + "\",\"client_version\":\"" + BlaziumWebHost.Q(clientVersion) + "\",\"os\":\"" + BlaziumWebHost.Q(osName) + "\",\"arch\":\"" + BlaziumWebHost.Q(arch) + "\",\"log\":\"" + BlaziumWebHost.Q(logText) + "\",\"build_id\":\"" + BlaziumWebHost.Q(buildId) + "\"" + (web && picture.Length > 0 ? ",\"screenshot\":\"" + picture + "\"" : string.Empty) + "}";
 #if UNITY_WEBGL && !UNITY_EDITOR
             return BlaziumScreenshot.Note(BlaziumWebHost.Player("bugs.report", json), missing);
