@@ -38,7 +38,8 @@ namespace Blazium.Games.Samples
                 + " name=" + BlaziumUser.DisplayName()
                 + " user=" + BlaziumUser.Username()
                 + " game=" + BlaziumUser.GameUid());
-            Debug.Log(BlaziumLobby.CreateLobby("public"));
+            // Empty: the lobby type that is set for the game. The lobby server refuses any other type.
+            Debug.Log(BlaziumLobby.CreateLobby(""));
             Debug.Log(BlaziumUser.ReportBug("player fell through the floor", "1.0.0", "Windows", "x64", "", "build-1", ""));
             BlaziumApi.Shutdown();
         }
