@@ -36,7 +36,7 @@ yield return BlaziumBugReports.Send(new BlaziumBugReport { Message = text, Clien
 
 ## Scripted API
 
-`BlaziumApi.RequestToken("sapi")` asks the host for a short-lived token for this game only. The package never mints a token and never sees the login token. `BlaziumSapi` calls `https://sapi.blazium.online/v1/{game_uid}/{logic}` with that token, retries a 429 or 503 with the same `Idempotency-Key`, and asks for a fresh token once after a 401. Run it from a coroutine:
+`BlaziumApi.RequestToken("sapi")` asks the host for a short-lived token for this game only. The package never mints a token and never sees the login token. `BlaziumSapi` calls `https://sapi.blazium.online/v1/{game_uid}/{logic}` with that token, retries a 429 or 503 with the same `Idempotency-Key`, and asks for a fresh token once after a 401. A 503 that our host turned into a 504 is retried too. Any other 504 is not, because the script may already have changed something. Run it from a coroutine:
 
 ```csharp
 var sapi = BlaziumUnitySapi.Create();

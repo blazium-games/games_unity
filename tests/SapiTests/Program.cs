@@ -27,6 +27,7 @@ namespace Blazium.Games.Tests
             result.Status = reply.Status;
             result.Body = reply.Body;
             result.RetryAfter = reply.RetryAfter;
+            result.OriginalStatus = reply.OriginalStatus;
             result.Etag = reply.Etag;
             result.RequestId = reply.RequestId;
             yield break;
@@ -177,6 +178,30 @@ namespace Blazium.Games.Tests
             Check(t.Waits.Count == 2 && t.Waits[0] == 2f && t.Waits[1] == 1f, "waits " + string.Join(",", t.Waits));
             Check(t.Sent[0].Headers["Idempotency-Key"] == t.Sent[2].Headers["Idempotency-Key"], "same key across retries");
             Check(BlaziumSapi.RetryDelay(0, "99") == 8f && BlaziumSapi.RetryDelay(5, "") == 8f, "retry delay is capped");
+
+            // Our host sends a 504 in place of a 503. It is tried again like the 503, with one idempotency key.
+            t = new FakeTransport(); k = new FakeTokens(); sapi = Make(t, k); r = new BlaziumSapiResult();
+            for (int i = 0; i < 10; i++)
+            {
+                BlaziumSapiResult replaced = FakeTransport.Reply(504, "<!DOCTYPE html>");
+                replaced.OriginalStatus = "503";
+                t.Replies.Enqueue(replaced);
+            }
+            Run(sapi.Call("submit", "POST", "{}", r));
+            Check(!r.Success && t.Sent.Count == 4 && r.ErrorKey == "http_504", "a replaced 503 has the limits of a 503");
+            Check(t.Waits.Count == 3 && t.Waits[0] == 0.5f && t.Waits[2] == 2f, "waits after a replaced 503");
+            Check(t.Sent[0].Headers["Idempotency-Key"] == t.Sent[3].Headers["Idempotency-Key"], "same key after a replaced 503");
+
+            // Any other 504 can come after the script changed something, so it is sent once.
+            foreach (string original in new[] { "", "504", "500" })
+            {
+                t = new FakeTransport(); k = new FakeTokens(); sapi = Make(t, k); r = new BlaziumSapiResult();
+                BlaziumSapiResult late = FakeTransport.Reply(504, "{\"ok\":false,\"error\":{\"key\":\"deadline_exceeded\",\"message\":\"late\"}}");
+                late.OriginalStatus = original;
+                t.Replies.Enqueue(late);
+                Run(sapi.Call("submit", "POST", "{}", r));
+                Check(!r.Success && t.Sent.Count == 1 && r.ErrorKey == "deadline_exceeded", "a 504 from '" + original + "' is not repeated");
+            }
 
             // Retries stop after MaxRetries.
             t = new FakeTransport(); k = new FakeTokens(); sapi = Make(t, k); r = new BlaziumSapiResult();
