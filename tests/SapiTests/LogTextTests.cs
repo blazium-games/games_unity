@@ -79,6 +79,24 @@ namespace Blazium.Games.Tests
                 Safe("the start block", text);
                 Program.Check(text.EndsWith(Game, StringComparison.Ordinal), "the lines of the game stay");
                 Program.Check(Clean(new string('x', 5000)).Length <= 2000, "a very long line is cut");
+
+                // Start options, as in the test of Blazium Engine. A name of two letters goes too.
+                string[,] options =
+                {
+                    { "game --password hunter2 --level 3", "game --password ... --level 3" },
+                    { "game --token abc -secret def", "game --token ... -secret ..." },
+                    { "--api-key 'a b' --auth_token \"c d\"", "--api-key ... --auth_token ..." },
+                    { "[\"--token\", \"abc\", \"--fullscreen\"]", "[\"--token\", ..., \"--fullscreen\"]" },
+                    { "--token --fullscreen", "--token --fullscreen" },
+                    { "--keyboard fr --monkey 2", "--keyboard fr --monkey 2" },
+                    { "Unexpected token - password reset failed", "Unexpected token - password reset failed" },
+                    { "Al and pal", "... and pal" },
+                };
+                for (int at = 0; at < options.GetLength(0); at++)
+                {
+                    text = BlaziumLogText.Clean(options[at, 0], null, "al");
+                    Program.Check(text == options[at, 1], "a start option: " + options[at, 0] + " became " + text);
+                }
             }
             finally
             {

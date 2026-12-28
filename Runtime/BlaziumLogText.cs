@@ -28,6 +28,9 @@ namespace Blazium.Games
         {
             // The options of an address. A name can hold spaces, so up to the end.
             new Regex(@"(\?)[\w.%-]+=[^""\r\n]*", Options),
+            // The value of a start option without "=", such as --password abc, also as an item of a printed list. Not the next option.
+            new Regex(@"((?:^|[^\w\-])--?(?:[a-z0-9]+[_\-])*(?:password|passwd|passphrase|pwd|secret|token|key|credentials?|cookie|otp)[""']?(?:[ \t]*[=,][ \t]*|[ \t]+))" +
+                @"(?:""[^""\r\n]*""|'[^'\r\n]*'|-?[^\s""',\-][^\s""',]*)", Options),
             new Regex(@"((?:secret|password|passwd|pwd|passphrase)[""']?\s*[:=]\s*[""']?)[^""'&;\r\n]+", Options),
             new Regex(@"((?:token|key|auth\w*|session(?:_?id)?|ticket|credentials?|cookie|signature|\bsig|nonce)[""']?\s*[:=]\s*[""']?)(?:(?:bearer|basic)\s+)?[^\s""',;&]+", Options),
             new Regex(@"(\b(?:bearer|basic)\s+)[\w\-.~+/=]{8,}", Options),
