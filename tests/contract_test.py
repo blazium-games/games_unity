@@ -161,4 +161,10 @@ if form.count("engine, operating system and its version, window size, language, 
     print("the bug report form does not name the operating system and its version")
     sys.exit(1)
 
+# The lobby server refuses a type that is not the one set for the game, so an example passes an empty text.
+for sample in [Path("README.md"), *Path("Samples~").rglob("*.cs")]:
+    if re.search(r'CreateLobby\("[^"]', sample.read_text(encoding="utf-8")):
+        print(f"{sample} creates a lobby with a type of its own")
+        sys.exit(1)
+
 print("unity contract ok")
