@@ -26,6 +26,8 @@ namespace Blazium.Games
         public string Body = string.Empty;
         public string RequestId = string.Empty;
         public string RetryAfter = string.Empty;
+        // The status of the service when our host replaced its answer (x-do-orig-status). Empty otherwise.
+        public string OriginalStatus = string.Empty;
         public string Etag = string.Empty;
         // Set when the call failed. Key is the platform error key ("rate_limited", "http_404") or a client key.
         public string ErrorKey = string.Empty;
@@ -88,7 +90,7 @@ namespace Blazium.Games
         public string BaseUrl = DefaultBase;
         // Sent as X-Blazium-Channel.
         public string Channel = "stable";
-        // Tries after a 429 or 503 before the call fails.
+        // Tries after a 429, a 503, or a 504 that stands for a 503, before the call fails.
         public int MaxRetries = 3;
         public string GameUid = string.Empty;
 
@@ -226,7 +228,7 @@ namespace Blazium.Games
                     tokens.Forget();
                     continue;
                 }
-                bool retryable = result.Status == 0 || result.Status == 429 || result.Status == 503;
+                bool retryable = result.Status == 0 || MayRetry(result.Status, result.OriginalStatus);
                 if (!retryable || attempt >= MaxRetries)
                 {
                     break;
@@ -252,6 +254,13 @@ namespace Blazium.Games
             result.Message = message.Length > 0 ? message : "the call was refused";
         }
 
+        // Our host sends a 504 in place of the service's 503 and names the 503 in a header. Any other 504 can
+        // come after the script changed something, so it is not sent again.
+        public static bool MayRetry(int status, string originalStatus)
+        {
+            return status == 429 || status == 503 || (status == 504 && originalStatus == "503");
+        }
+
         public static float RetryDelay(int attempt, string retryAfter)
         {
             float wait;
@@ -269,6 +278,7 @@ namespace Blazium.Games
             result.Body = string.Empty;
             result.RequestId = string.Empty;
             result.RetryAfter = string.Empty;
+            result.OriginalStatus = string.Empty;
             result.ErrorKey = string.Empty;
             result.Message = string.Empty;
         }
