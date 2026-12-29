@@ -1051,6 +1051,8 @@ namespace Blazium.Games
             if (saved.Length > 0 && Split(saved, choices))
             {
                 decided = true;
+                // A saved choice only authorizes the categories it contains.
+                crashes = errors = performance = usage = false;
                 Take(choices);
                 // Older versions did not keep who chose. Where the default is no, only the player can have said yes.
                 string answered;
@@ -1108,6 +1110,12 @@ namespace Blazium.Games
                 }
                 Entry entry = new Entry();
                 entry.Name = BlaziumJson.Field(line, "event");
+                // The choice may have reached disk just before queue pruning was interrupted.
+                if ((agreed && !UsageAllowed) || (entry.Name == "error_event" ? !ErrorsAllowed : !UsageAllowed))
+                {
+                    changed = true;
+                    continue;
+                }
                 entry.Id = Id(fields, "event_id");
                 entry.Json = line;
                 entry.Agreed = agreed;

@@ -108,6 +108,31 @@ namespace Blazium.Games.Tests
             sender = Start(false);
             Check(sender.Record("level_1", "").Contains("consent_required"), "a refusal holds without the setting too");
 
+            string dir = Path.Combine(folder, "blazium-events", "game-1");
+            string choice = Path.Combine(dir, "consent.json");
+            string queue = Path.Combine(dir, "events.jsonl");
+            sender = Fresh();
+            sender.Record("level_1", "");
+            sender.Record("error_event", "{\"severity\":\"error\",\"message\":\"fixture\"}");
+            string original = File.ReadAllText(queue);
+            sender.SetConsent("{\"errors\":false}");
+            // The process stopped after saving the choice but before pruning the queue.
+            File.WriteAllText(queue, original);
+            sender = Start();
+            Check(sender.Waiting == 1 && File.ReadAllText(queue).Contains("level_1") && !File.ReadAllText(queue).Contains("error_event"),
+                "restart removes only the declined errors");
+            File.WriteAllText(choice, "{\"errors\":true,\"usage\":false}");
+            File.WriteAllText(queue, original);
+            sender = Start();
+            Check(sender.Waiting == 1 && !File.ReadAllText(queue).Contains("level_1") && File.ReadAllText(queue).Contains("error_event"),
+                "restart removes declined usage");
+            File.WriteAllText(choice, "{\"usage\":false}");
+            sender = Start();
+            Check(!sender.ErrorsAccepted && !sender.PerformanceAccepted && sender.Waiting == 0, "partial choice does not grant missing permissions");
+            File.WriteAllText(choice, "{\"errors\":false}");
+            sender = Start();
+            Check(sender.Record("level_1", "").Contains("consent_required"), "missing usage grants nothing");
+
             Fresh(false);
             sender = Start(false);
             Check(sender.Record("level_1", "").Contains("\"queued\":true"), "without the setting events go before a choice");

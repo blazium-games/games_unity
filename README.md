@@ -219,6 +219,10 @@ yield return session.RecordLaunch("<build_id>", installId, (int)(Time.realtimeSi
 - The launch counts when `result.Body` says `"verified":true`. The player must hold the game, have a confirmed account and not work on it.
 - In the editor with test mode on, it is sent as a test and never counts. A WebGL build answers `NOT_SUPPORTED`.
 
+## Lobby chat in browser games
+
+If your game sends chat through the page SDK, subscribe to `BlaziumWebHost.LobbyChatRejected` and unsubscribe when leaving the screen. The callback receives JSON with `request_id`, `code` and `message` on the next callback tick. A successful send only means the message went to the socket. A later `CHAT_REJECTED` leaves the player in the lobby. The page SDK must support `lobby.chat_rejected`. Existing `HostEvent` listeners still receive events, including the raw `lobby.message`. Handle the refusal once. The native lobby wrapper has no chat send method.
+
 ## Platform
 
 - Docs: [docs.blazium.games](https://docs.blazium.games) and the map [llms.txt](https://docs.blazium.games/llms.txt)
