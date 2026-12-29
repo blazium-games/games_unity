@@ -173,11 +173,14 @@ namespace UnityEngine.UI
     }
     public class Toggle : Selectable
     {
+        public ToggleGroup group { get; set; }
+        public void SetIsOnWithoutNotify(bool value) { isOn = value; }
         public class ToggleEvent : UnityEvent<bool> { }
         public ToggleEvent onValueChanged;
         public Graphic graphic;
         public bool isOn { get; set; }
     }
+    public class ToggleGroup : MonoBehaviour { }
     public class InputField : Selectable
     {
         public delegate char OnValidateInput(string text, int charIndex, char addedChar);

@@ -894,7 +894,7 @@ namespace Blazium.Games
         }
 
         // Splits a JSON object into its keys and the raw text of each value. The first of two equal keys stays.
-        internal static bool Split(string json, Dictionary<string, string> fields)
+        internal static bool Split(string json, Dictionary<string, string> fields, bool rejectDuplicates = false)
         {
             json = (json ?? string.Empty).Trim();
             if (!BlaziumWebHost.IsObject(json))
@@ -928,6 +928,7 @@ namespace Blazium.Games
                 {
                     fields[key] = json.Substring(start, i - start);
                 }
+                else if (rejectDuplicates) return false;
                 Space(json, ref i);
                 if (i < end)
                 {

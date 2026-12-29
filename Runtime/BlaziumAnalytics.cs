@@ -407,6 +407,7 @@ namespace Blazium.Games
         private static string Answered(string choicesJson, int text)
         {
             string answer = Choose(choicesJson, text);
+            BlaziumCrashes.Consent(choicesJson, answer);
             BlaziumErrors.Consent(choicesJson, answer);
             BlaziumMetrics.Consent(choicesJson, answer);
             return answer;
