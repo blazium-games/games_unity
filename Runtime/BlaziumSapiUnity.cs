@@ -18,6 +18,8 @@ namespace Blazium.Games
         {
             using (UnityWebRequest web = new UnityWebRequest(request.Url, request.Method))
             {
+                if (request.NoRedirect) web.redirectLimit = 0;
+                request.OnAbortReady?.Invoke(web.Abort);
                 web.timeout = request.TimeoutSeconds > 0 ? request.TimeoutSeconds : TimeoutSeconds;
                 web.downloadHandler = new DownloadHandlerBuffer();
                 if (request.Method != "GET" && request.Method != "DELETE" && (request.Data != null || request.Body.Length > 0))

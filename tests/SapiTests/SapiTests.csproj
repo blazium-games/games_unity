@@ -19,6 +19,7 @@
     <Compile Include="PlaySessionTests.cs" />
     <Compile Include="LibraryTests.cs" />
     <Compile Include="ErrorReportTests.cs" />
+    <Compile Include="CrashReportTests.cs" />
     <Compile Include="MetricTests.cs" />
     <Compile Include="RemoteConfigTests.cs" />
     <Compile Include="BugReportTests.cs" />

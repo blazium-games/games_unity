@@ -8,6 +8,8 @@ namespace Blazium.Games
     // One Scripted API request, ready to send. The Authorization header carries a scoped token.
     public sealed class BlaziumSapiRequest
     {
+        internal bool NoRedirect;
+        internal Action<Action> OnAbortReady;
         public string Method = "POST";
         public string Url = string.Empty;
         public string Body = string.Empty;

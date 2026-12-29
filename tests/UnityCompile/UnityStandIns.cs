@@ -158,6 +158,8 @@ namespace UnityEngine.Networking
     {
         public enum Result { InProgress, Success, ConnectionError, ProtocolError, DataProcessingError }
         public UnityWebRequest(string url, string method) { }
+        public int redirectLimit { get; set; }
+        public void Abort() { }
         public int timeout { get; set; }
         public DownloadHandler downloadHandler { get; set; }
         public UploadHandler uploadHandler { get; set; }
@@ -167,6 +169,14 @@ namespace UnityEngine.Networking
         public string GetResponseHeader(string name) { return null; }
         public UnityWebRequestAsyncOperation SendWebRequest() { return null; }
         public void Dispose() { }
+    }
+}
+
+namespace UnityEngine.Windows
+{
+    public static class CrashReporting
+    {
+        public static string crashReportFolder { get { return ""; } }
     }
 }
 

@@ -54,6 +54,7 @@ namespace Blazium.Games
 
         public static void Shutdown()
         {
+            BlaziumCrashes.Disable();
 #if UNITY_WEBGL && !UNITY_EDITOR
             BlaziumWebHost.ShutdownClient();
 #else
@@ -184,6 +185,7 @@ namespace Blazium.Games
         // Ends the session and forgets any saved copy. The browser host ends the play session.
         public static string Logout()
         {
+            BlaziumCrashes.ChangePlayer();
 #if UNITY_WEBGL && !UNITY_EDITOR
             return BlaziumWebHost.Player("auth.logout", "{}");
 #else

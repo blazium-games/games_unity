@@ -246,6 +246,7 @@ namespace Blazium.Games.Tests
             PlaySessionTests.Run();
             LibraryTests.Run();
             ErrorReportTests.Run();
+            CrashReportTests.Run();
             MetricTests.Run();
             RemoteConfigTests.Run();
             BugReportTests.Run();
